@@ -34,13 +34,14 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Either<Failure, UserEntity>> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   }) async {
     if (shouldReturnError) {
       return const Left(EmailAlreadyInUseFailure());
     }
-    return Right(testUser.copyWith(nombre: nombre, email: email));
+    return Right(testUser.copyWith(nombre: nombre, apellidos: apellidos, email: email));
   }
 
   @override
@@ -120,6 +121,7 @@ void main() {
       final useCase = RegisterUseCase(repository);
       final result = await useCase(
         nombre: 'Nuevo Alumno',
+        apellidos: 'Garcia',
         email: 'nuevo@ipn.mx',
         password: 'password123',
       );

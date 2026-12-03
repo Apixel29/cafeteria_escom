@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import 'admin_users_screen.dart';
+import 'admin_products_screen.dart';
+import '../staff/staff_home_screen.dart';
 
-/// Primer panel de gestion.
-/// Las acciones de lectura/escritura se conectaran cuando esten listas
-/// las tablas y las politicas RLS; no fingimos datos ni accesos.
+/// Panel inicial de gestión. La consulta de usuarios ya es real;
+/// productos e inventario funcionan desde Supabase; pedidos aun pendientes.
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
@@ -68,7 +70,7 @@ class AdminDashboardScreen extends ConsumerWidget {
             const Text('Herramientas de gestión',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('Las operaciones se habilitarán cuando conectemos las tablas y permisos de cada módulo.'),
+            const Text('Usuarios, productos y pedidos conectados a Supabase.'),
             const SizedBox(height: 14),
             ..._sections.map((section) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -85,7 +87,13 @@ class AdminDashboardScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => _AdminSectionScreen(section: section),
+                      builder: (_) => section.id == 'usuarios'
+                          ? const AdminUsersScreen()
+                          : section.id == 'productos'
+                              ? const AdminProductsScreen()
+                              : section.id == 'pedidos'
+                                  ? const StaffHomeScreen()
+                                  : _AdminSectionScreen(section: section),
                     ),
                   ),
                 ),
@@ -99,12 +107,14 @@ class AdminDashboardScreen extends ConsumerWidget {
 }
 
 class _SectionData {
+  final String id;
   final IconData icon;
   final String title;
   final String subtitle;
   final List<String> nextTasks;
 
   const _SectionData({
+    required this.id,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -114,9 +124,10 @@ class _SectionData {
 
 const _sections = <_SectionData>[
   _SectionData(
+    id: 'usuarios',
     icon: Icons.people_outline,
     title: 'Usuarios y personal',
-    subtitle: 'Cuentas, asignaciones y accesos',
+    subtitle: 'Consultar cuentas registradas',
     nextTasks: [
       'Consultar usuarios autorizados desde Supabase',
       'Gestionar el personal de la cafetería',
@@ -124,6 +135,7 @@ const _sections = <_SectionData>[
     ],
   ),
   _SectionData(
+    id: 'productos',
     icon: Icons.restaurant_menu_outlined,
     title: 'Productos e inventario',
     subtitle: 'Catálogo, precios y disponibilidad',
@@ -134,6 +146,7 @@ const _sections = <_SectionData>[
     ],
   ),
   _SectionData(
+    id: 'pedidos',
     icon: Icons.receipt_long_outlined,
     title: 'Pedidos y entregas',
     subtitle: 'Seguimiento de recolecciones y salones',

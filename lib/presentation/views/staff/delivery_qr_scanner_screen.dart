@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/constants/app_colors.dart';
+
+/// El personal escanea un código de entrega.
+/// La confirmación real y los permisos se validan en Supabase.
+class DeliveryQrScannerScreen extends StatefulWidget {
+  const DeliveryQrScannerScreen({super.key});
+
+  @override
+  State<DeliveryQrScannerScreen> createState() => _DeliveryQrScannerScreenState();
+}
+
+class _DeliveryQrScannerScreenState extends State<DeliveryQrScannerScreen> {
+  final MobileScannerController _controller = MobileScannerController();
+  bool _procesando = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _escanear(String? valor) async {
+    if (_procesando || valor == null) return;
+    const prefijo = 'cafeteriaescom-entrega:';
+    if (!valor.startsWith(prefijo)) return;
+    final codigo = valor.substring(prefijo.length);
+    final patronUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    if (!patronUuid.hasMatch(codigo)) return;
+
+    setState(() {
+      _procesando = true;
+      _error = null;
+    });
+    try {
+      await _controller.stop();
+      await Supabase.instance.client.rpc(
+        'personal_confirmar_entrega',
+        params: {'p_codigo': codigo},
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } catch (e) {
+      debugPrint('Error al confirmar QR: $e');
+      if (!mounted) return;
+      setState(() => _error = 'No se pudo confirmar el pedido.');
+    }
+  }
+
+  Future<void> _reintentar() async {
+    if (!mounted) return;
+    setState(() {
+      _procesando = false;
+      _error = null;
+    });
+    try {
+      await _controller.start();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'No se pudo iniciar la cámara.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Escanear entrega')),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: (captura) {
+              if (captura.barcodes.isEmpty) return;
+              _escanear(captura.barcodes.first.rawValue);
+            },
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black87,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Enfoca el QR que muestra el cliente al recibir su pedido.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+          if (_procesando)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                margin: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_error == null) ...[
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      const Text('Confirmando entrega...'),
+                    ] else ...[
+                      Text(_error!, textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.error)),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: _reintentar,
+                        child: const Text('Volver a escanear'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_strings.dart';
+import '../cart/cart_screen.dart';
 import '../menu/menu_screen.dart';
+import '../orders/my_orders_screen.dart';
 import '../profile/profile_screen.dart';
 
-/// Pantalla principal con barra de navegación inferior (Bottom Navigation Bar).
-///
-/// Aloja las cuatro vistas clave del usuario:
-/// 1. Menú / Catálogo de productos
-/// 2. Carrito de compras
-/// 3. Historial de pedidos
-/// 4. Perfil del estudiante/usuario
+/// Navegacion principal de cliente. El contenido del carrito es compartido
+/// entre Menu y Carrito mediante Riverpod.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -23,10 +19,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
+    final pages = <Widget>[
       const MenuScreen(),
-      _buildCartTab(),
-      _buildOrdersTab(),
+      CartScreen(onPedidoCreado: () {
+        setState(() { _currentIndex = 2; });
+      }),
+      const MyOrdersScreen(),
       const ProfileScreen(),
     ];
 
@@ -47,11 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: pages[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onDestinationSelected: (index) => setState(() { _currentIndex = index; }),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.restaurant_menu_outlined),
@@ -80,70 +74,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _getTitleForIndex(int index) {
     switch (index) {
-      case 0:
-        return AppStrings.appName;
-      case 1:
-        return AppStrings.cart;
-      case 2:
-        return AppStrings.orders;
-      case 3:
-        return AppStrings.profile;
-      default:
-        return AppStrings.appName;
+      case 1: return AppStrings.cart;
+      case 2: return AppStrings.orders;
+      case 3: return AppStrings.profile;
+      default: return AppStrings.appName;
     }
-  }
-
-  Widget _buildCartTab() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.shopping_cart_outlined, size: 72, color: AppColors.secondary),
-          const SizedBox(height: 16),
-          Text(
-            AppStrings.emptyCart,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              AppStrings.emptyCartSubtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOrdersTab() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.history_outlined, size: 72, color: AppColors.accent),
-          const SizedBox(height: 16),
-          Text(
-            'Tus Pedidos',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 8),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              'Seguimiento en tiempo real del estado de tus pedidos.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

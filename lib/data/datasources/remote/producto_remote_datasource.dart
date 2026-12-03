@@ -1,10 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
-import '../../models/producto_model.dart';
-import '../../models/categoria_model.dart';
-import '../../../core/errors/failures.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Contrato para el DataSource remoto de productos y categorías en Cloud Firestore.
+import '../../models/categoria_model.dart';
+import '../../models/producto_model.dart';
+
+/// Contrato de acceso remoto para las categorias y el catalogo.
 abstract class ProductoRemoteDataSource {
   Future<List<CategoriaModel>> getCategorias();
   Future<List<ProductoModel>> getProductos();
@@ -14,114 +13,104 @@ abstract class ProductoRemoteDataSource {
   Future<void> eliminarProducto(String id);
 }
 
-/// Implementación remota en Cloud Firestore con fallback seguro.
+/// Fuente unica de verdad para el catalogo: Supabase.
+/// El menu de cliente solo solicita productos visibles.
 class ProductoRemoteDataSourceImpl implements ProductoRemoteDataSource {
-  final FirebaseFirestore? _firestore;
+  final SupabaseClient _supabase;
 
-  ProductoRemoteDataSourceImpl({FirebaseFirestore? firestore})
-      : _firestore = firestore;
+  ProductoRemoteDataSourceImpl({SupabaseClient? supabase})
+      : _supabase = supabase ?? Supabase.instance.client;
 
-  bool get _isFirebaseReady {
-    try {
-      return Firebase.apps.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
+  CategoriaModel _categoriaDesdeFila(Map<String, dynamic> fila) {
+    return CategoriaModel.fromJson({
+      'id': fila['id']?.toString() ?? '',
+      'nombre': fila['nombre'] ?? '',
+      'icono': fila['icono'] ?? '🍽️',
+      'orden': fila['orden'] ?? 0,
+    });
   }
 
-  FirebaseFirestore get _db => _firestore ?? FirebaseFirestore.instance;
+  ProductoModel _productoDesdeFila(Map<String, dynamic> fila) {
+    return ProductoModel.fromJson({
+      'id': fila['id']?.toString() ?? '',
+      'nombre': fila['nombre'] ?? '',
+      'descripcion': fila['descripcion'] ?? '',
+      'precio': fila['precio'] ?? 0,
+      'imagenUrl': fila['imagen_url'] ?? '',
+      'categoriaId': fila['categoria_id']?.toString() ?? '',
+      'disponible': fila['disponible'] ?? false,
+      'stock': fila['stock'] ?? 0,
+    });
+  }
+
+  Map<String, dynamic> _productoParaGuardar(ProductoModel producto) {
+    return {
+      'nombre': producto.nombre,
+      'descripcion': producto.descripcion,
+      'precio': producto.precio,
+      'imagen_url': producto.imagenUrl,
+      'categoria_id': producto.categoriaId,
+      'disponible': producto.disponible,
+      'stock': producto.stock,
+    };
+  }
 
   @override
   Future<List<CategoriaModel>> getCategorias() async {
-    if (!_isFirebaseReady) {
-      return [];
-    }
-
-    try {
-      final snapshot = await _db
-          .collection('categorias')
-          .orderBy('orden', descending: false)
-          .get();
-
-      return snapshot.docs
-          .map((doc) => CategoriaModel.fromJson(doc.data(), docId: doc.id))
-          .toList();
-    } catch (e) {
-      throw ServerFailure(message: 'Error al consultar categorías en Firestore: $e');
-    }
+    final filas = await _supabase
+        .from('categorias')
+        .select('id, nombre, icono, orden')
+        .eq('activa', true)
+        .order('orden', ascending: true);
+    return filas.map(_categoriaDesdeFila).toList();
   }
 
   @override
   Future<List<ProductoModel>> getProductos() async {
-    if (!_isFirebaseReady) {
-      return [];
-    }
-
-    try {
-      final snapshot = await _db.collection('productos').get();
-      return snapshot.docs
-          .map((doc) => ProductoModel.fromJson(doc.data(), docId: doc.id))
-          .toList();
-    } catch (e) {
-      throw ServerFailure(message: 'Error al consultar catálogo en Firestore: $e');
-    }
+    final filas = await _supabase
+        .from('productos')
+        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock')
+        .eq('disponible', true)
+        .order('nombre', ascending: true);
+    return filas.map(_productoDesdeFila).toList();
   }
 
   @override
   Future<List<ProductoModel>> getProductosByCategoria(String categoriaId) async {
-    if (!_isFirebaseReady) {
-      return [];
-    }
-
-    try {
-      final snapshot = await _db
-          .collection('productos')
-          .where('categoriaId', isEqualTo: categoriaId)
-          .get();
-
-      return snapshot.docs
-          .map((doc) => ProductoModel.fromJson(doc.data(), docId: doc.id))
-          .toList();
-    } catch (e) {
-      throw ServerFailure(message: 'Error al filtrar productos en Firestore: $e');
-    }
+    final filas = await _supabase
+        .from('productos')
+        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock')
+        .eq('disponible', true)
+        .eq('categoria_id', categoriaId)
+        .order('nombre', ascending: true);
+    return filas.map(_productoDesdeFila).toList();
   }
 
+  /// El servidor verifica por RLS que solo el administrador pueda escribir.
   @override
   Future<String> crearProducto(ProductoModel producto) async {
-    if (!_isFirebaseReady) {
-      return producto.id.isNotEmpty
-          ? producto.id
-          : 'local_${DateTime.now().millisecondsSinceEpoch}';
-    }
-
-    try {
-      final docRef = await _db.collection('productos').add(producto.toJson());
-      return docRef.id;
-    } catch (e) {
-      throw ServerFailure(message: 'Error al crear producto en Firestore: $e');
-    }
+    final fila = await _supabase
+        .from('productos')
+        .insert(_productoParaGuardar(producto))
+        .select('id')
+        .single();
+    return fila['id'].toString();
   }
 
   @override
   Future<void> actualizarProducto(ProductoModel producto) async {
-    if (!_isFirebaseReady) return;
-
-    try {
-      await _db.collection('productos').doc(producto.id).update(producto.toJson());
-    } catch (e) {
-      throw ServerFailure(message: 'Error al actualizar producto en Firestore: $e');
-    }
+    await _supabase
+        .from('productos')
+        .update(_productoParaGuardar(producto))
+        .eq('id', producto.id);
   }
 
+  /// No se borra fisicamente: los productos quedan como no disponibles.
   @override
   Future<void> eliminarProducto(String id) async {
-    if (!_isFirebaseReady) return;
-
-    try {
-      await _db.collection('productos').doc(id).delete();
-    } catch (e) {
-      throw ServerFailure(message: 'Error al eliminar producto en Firestore: $e');
-    }
+    await _supabase
+        .from('productos')
+        .update({'disponible': false})
+        .eq('id', id);
   }
 }
