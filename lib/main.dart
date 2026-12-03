@@ -1,17 +1,21 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'app.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // TODO: Descomentar cuando configures Firebase
-  // await Firebase.initializeApp(
-  //   options: DefaultFirebaseOptions.currentPlatform,
-  // );
+  // Inicializar Supabase
+  await Supabase.initialize(
+    url: 'https://gzwwnsxhsroiyuhhfigf.supabase.co',
+    publishableKey: 'sb_publishable_XCprPU5Trnnm0dSoqTaXGQ_BS_B2Ycx',
+  );
 
+  // Iniciar CafeterIA ESCOM
   runApp(
-    // ProviderScope envuelve toda la app para que Riverpod funcione
     const ProviderScope(
       child: CafeteriaApp(),
     ),

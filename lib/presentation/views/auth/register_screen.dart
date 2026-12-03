@@ -19,6 +19,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _apellidosController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -28,6 +29,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _apellidosController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -41,6 +43,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     final success = await ref.read(authViewModelProvider.notifier).register(
           nombre: _nameController.text.trim(),
+          apellidos: _apellidosController.text.trim(),
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
@@ -48,14 +51,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Cuenta creada con éxito! Bienvenido a CafeterIA ESCOM'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      context.go(AppRoutes.home);
+      if (ref.read(authViewModelProvider).isAuthenticated) {
+        // Solo entra directamente si hay sesion autentica de Supabase.
+        context.go(AppRoutes.home);
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Revisa tu correo'),
+            content: Text(
+              'Te enviamos un enlace de verificacion a '
+              '${_emailController.text.trim()}. '
+              'Confirma tu correo antes de iniciar sesion.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Entendido'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        context.go(AppRoutes.login);
+      }
     } else {
       final error = ref.read(authViewModelProvider).errorMessage ??
           'Error al registrar la cuenta. Inténtalo de nuevo.';
@@ -110,7 +129,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   enabled: !isLoading,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
-                    labelText: AppStrings.fullName,
+                    labelText: 'Nombre(s)',
                     prefixIcon: Icon(Icons.person_outline),
                   ),
                   validator: (value) {
@@ -120,6 +139,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     if (value.trim().length < 3) {
                       return AppStrings.nameTooShort;
                     }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Campo Apellidos
+                TextFormField(
+                  controller: _apellidosController,
+                  enabled: !isLoading,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Apellidos',
+                    hintText: 'Escribe tus apellidos',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Ingresa al menos un apellido';
+                    }
+
+                    if (value.trim().length < 2) {
+                      return 'El apellido debe tener al menos 2 caracteres';
+                    }
+
                     return null;
                   },
                 ),

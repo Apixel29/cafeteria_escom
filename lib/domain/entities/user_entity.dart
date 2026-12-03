@@ -7,6 +7,7 @@ import 'package:equatable/equatable.dart';
 class UserEntity extends Equatable {
   final String uid;
   final String nombre;
+  final String apellidos;
   final String email;
   final String avatarUrl;
 
@@ -16,7 +17,7 @@ class UserEntity extends Equatable {
 
   const UserEntity({
     required this.uid,
-    required this.nombre,
+    required this.nombre, this.apellidos = '',
     required this.email,
     this.avatarUrl = '',
     this.rol = 'user',
@@ -24,12 +25,13 @@ class UserEntity extends Equatable {
   });
 
   /// Verifica si el usuario tiene permisos de administrador.
-  bool get isAdmin => rol == 'admin';
+  bool get isAdmin => rol == 'administrador';
 
   /// Crea una copia con campos modificados (patrón copyWith).
   UserEntity copyWith({
     String? uid,
     String? nombre,
+    String? apellidos,
     String? email,
     String? avatarUrl,
     String? rol,
@@ -38,6 +40,7 @@ class UserEntity extends Equatable {
     return UserEntity(
       uid: uid ?? this.uid,
       nombre: nombre ?? this.nombre,
+      apellidos: apellidos ?? this.apellidos,
       email: email ?? this.email,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       rol: rol ?? this.rol,
@@ -46,5 +49,6 @@ class UserEntity extends Equatable {
   }
 
   @override
-  List<Object?> get props => [uid, nombre, email, avatarUrl, rol, creadoEn];
+List<Object?> get props =>
+    [uid, nombre, apellidos, email, avatarUrl, rol, creadoEn];
 }

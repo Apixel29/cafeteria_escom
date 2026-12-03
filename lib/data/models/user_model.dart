@@ -9,6 +9,7 @@ class UserModel extends UserEntity {
   const UserModel({
     required super.uid,
     required super.nombre,
+    super.apellidos = '',
     required super.email,
     super.avatarUrl = '',
     super.rol = 'user',
@@ -20,6 +21,7 @@ class UserModel extends UserEntity {
     return UserModel(
       uid: json['uid'] as String? ?? '',
       nombre: json['nombre'] as String? ?? '',
+      apellidos: json['apellidos'] as String? ?? '',
       email: json['email'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String? ?? '',
       rol: json['rol'] as String? ?? 'user',
@@ -52,6 +54,7 @@ class UserModel extends UserEntity {
     return UserModel(
       uid: entity.uid,
       nombre: entity.nombre,
+      apellidos: entity.apellidos,
       email: entity.email,
       avatarUrl: entity.avatarUrl,
       rol: entity.rol,
@@ -64,6 +67,7 @@ class UserModel extends UserEntity {
     return {
       'uid': uid,
       'nombre': nombre,
+      'apellidos': apellidos,
       'email': email,
       'avatarUrl': avatarUrl,
       'rol': rol,
@@ -75,6 +79,7 @@ class UserModel extends UserEntity {
   UserModel copyWith({
     String? uid,
     String? nombre,
+    String? apellidos,
     String? email,
     String? avatarUrl,
     String? rol,
@@ -83,6 +88,7 @@ class UserModel extends UserEntity {
     return UserModel(
       uid: uid ?? this.uid,
       nombre: nombre ?? this.nombre,
+      apellidos: apellidos ?? this.apellidos,
       email: email ?? this.email,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       rol: rol ?? this.rol,

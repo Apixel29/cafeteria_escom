@@ -40,13 +40,14 @@ class MockAuthRepository implements AuthRepository {
   @override
   Future<Either<Failure, UserEntity>> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   }) async {
     if (shouldFail) {
       return const Left(WeakPasswordFailure());
     }
-    storedUser = defaultUser.copyWith(nombre: nombre, email: email);
+    storedUser = defaultUser.copyWith(nombre: nombre, apellidos: apellidos, email: email);
     return Right(storedUser!);
   }
 
@@ -144,6 +145,7 @@ void main() {
     test('register exitoso actualiza estado a authenticated', () async {
       final success = await viewModel.register(
         nombre: 'Carlos ESCOM',
+        apellidos: 'Garcia',
         email: 'carlos@ipn.mx',
         password: 'password123',
       );

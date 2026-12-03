@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+
 import '../../core/errors/failures.dart';
 import '../../domain/entities/producto_entity.dart';
 import '../../domain/repositories/producto_repository.dart';
@@ -6,8 +7,9 @@ import '../datasources/local/producto_local_datasource.dart';
 import '../datasources/remote/producto_remote_datasource.dart';
 import '../models/producto_model.dart';
 
-/// Implementación del repositorio de productos [ProductoRepository] con
-/// estrategia Offline-First y sincronización transparente (Sprint 2 - RF2).
+/// Supabase es la fuente de verdad para productos visibles.
+/// Se conserva la cache local para otra etapa, pero nunca se usa como
+/// sustituto en un resultado vacio: eso mostraria productos ocultos.
 class ProductoRepositoryImpl implements ProductoRepository {
   final ProductoRemoteDataSource _remoteDataSource;
   final ProductoLocalDataSource _localDataSource;
@@ -21,95 +23,79 @@ class ProductoRepositoryImpl implements ProductoRepository {
   @override
   Future<Either<Failure, List<CategoriaEntity>>> getCategorias() async {
     try {
-      // 1. Intentar sincronización remota desde Firestore
-      final remoteCategorias = await _remoteDataSource.getCategorias();
-      if (remoteCategorias.isNotEmpty) {
-        await _localDataSource.cacheCategorias(remoteCategorias);
-        return Right(remoteCategorias);
+      final categorias = await _remoteDataSource.getCategorias();
+      try {
+        await _localDataSource.cacheCategorias(categorias);
+      } catch (_) {
+        // La cache opcional nunca debe bloquear la lectura del servidor.
       }
-    } catch (_) {
-      // Si falla conexión o Firebase no está disponible, cae a caché SQLite
-    }
-
-    // 2. Consulta en base de datos local SQLite (Offline fallback)
-    try {
-      final localCategorias = await _localDataSource.getCategorias();
-      return Right(localCategorias);
+      return Right(categorias);
     } catch (e) {
-      return Left(LocalDatabaseFailure(message: 'Error al consultar categorías locales: $e'));
+      return Left(ServerFailure(message: 'No se pudieron consultar las categorias: $e'));
     }
   }
 
   @override
   Future<Either<Failure, List<ProductoEntity>>> getAll() async {
     try {
-      final remoteProductos = await _remoteDataSource.getProductos();
-      if (remoteProductos.isNotEmpty) {
-        await _localDataSource.cacheProductos(remoteProductos);
-        return Right(remoteProductos);
+      final productos = await _remoteDataSource.getProductos();
+      try {
+        await _localDataSource.cacheProductos(productos);
+      } catch (_) {
+        // Una cache obsoleta no reemplaza los resultados de Supabase.
       }
-    } catch (_) {}
-
-    try {
-      final localProductos = await _localDataSource.getProductos();
-      return Right(localProductos);
+      return Right(productos);
     } catch (e) {
-      return Left(LocalDatabaseFailure(message: 'Error al consultar productos locales: $e'));
+      return Left(ServerFailure(message: 'No se pudo consultar el menu: $e'));
     }
   }
 
   @override
-  Future<Either<Failure, List<ProductoEntity>>> getByCategoria(String categoriaId) async {
+  Future<Either<Failure, List<ProductoEntity>>> getByCategoria(
+      String categoriaId) async {
     try {
-      final remoteProductos =
+      final productos =
           await _remoteDataSource.getProductosByCategoria(categoriaId);
-      if (remoteProductos.isNotEmpty) {
-        return Right(remoteProductos);
-      }
-    } catch (_) {}
-
-    try {
-      final localProductos =
-          await _localDataSource.getProductosByCategoria(categoriaId);
-      return Right(localProductos);
+      return Right(productos);
     } catch (e) {
-      return Left(LocalDatabaseFailure(message: 'Error al filtrar productos locales: $e'));
+      return Left(ServerFailure(message: 'Error al filtrar por categoria: $e'));
     }
   }
 
   @override
   Future<Either<Failure, List<ProductoEntity>>> buscar(String query) async {
     try {
-      // Búsqueda ultra-rápida indexada en SQLite
-      final resultados = await _localDataSource.buscarProductos(query);
-      return Right(resultados);
+      // Buscar sobre resultados actuales, nunca sobre el seed de SQLite.
+      final productos = await _remoteDataSource.getProductos();
+      final texto = query.trim().toLowerCase();
+      return Right(productos.where((p) {
+        return p.nombre.toLowerCase().contains(texto) ||
+            p.descripcion.toLowerCase().contains(texto);
+      }).toList());
     } catch (e) {
-      return Left(LocalDatabaseFailure(message: 'Error al buscar productos: $e'));
+      return Left(ServerFailure(message: 'No se pudo buscar en el menu: $e'));
     }
   }
 
   @override
   Future<Either<Failure, String>> crear(ProductoEntity producto) async {
     try {
-      final model = ProductoModel.fromEntity(producto);
-      final id = await _remoteDataSource.crearProducto(model);
-      final savedModel = model.copyWith(id: id);
-      await _localDataSource.saveProducto(savedModel);
+      final modelo = ProductoModel.fromEntity(producto);
+      final id = await _remoteDataSource.crearProducto(modelo);
       return Right(id);
     } catch (e) {
-      return Left(ServerFailure(message: 'Error al crear producto: $e'));
+      return Left(ServerFailure(message: 'No se pudo crear el producto: $e'));
     }
   }
 
   @override
   Future<Either<Failure, void>> actualizar(ProductoEntity producto) async {
     try {
-      final model = ProductoModel.fromEntity(producto);
-      await _remoteDataSource.actualizarProducto(model);
-      await _localDataSource.saveProducto(model);
+      await _remoteDataSource
+          .actualizarProducto(ProductoModel.fromEntity(producto));
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(message: 'Error al actualizar producto: $e'));
+      return Left(ServerFailure(message: 'No se pudo editar el producto: $e'));
     }
   }
 
@@ -117,10 +103,9 @@ class ProductoRepositoryImpl implements ProductoRepository {
   Future<Either<Failure, void>> eliminar(String productoId) async {
     try {
       await _remoteDataSource.eliminarProducto(productoId);
-      await _localDataSource.deleteProducto(productoId);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(message: 'Error al eliminar producto: $e'));
+      return Left(ServerFailure(message: 'No se pudo ocultar el producto: $e'));
     }
   }
 }

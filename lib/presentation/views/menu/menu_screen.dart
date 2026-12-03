@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../domain/entities/producto_entity.dart';
+import '../../viewmodels/cart_viewmodel.dart';
 import '../../viewmodels/menu_viewmodel.dart';
 
-/// Pantalla del Menú Digital y Catálogo de la Cafetería ESCOM (Sprint 2 - RF2).
-///
-/// Soporta persistencia offline en SQLite (`sqflite`), búsqueda instantánea,
-/// filtrado por categorías y vista detallada del producto.
+/// Menu real de Supabase, con busqueda, filtros y agregar al carrito.
 class MenuScreen extends ConsumerStatefulWidget {
   const MenuScreen({super.key});
 
@@ -16,474 +15,267 @@ class MenuScreen extends ConsumerStatefulWidget {
 }
 
 class _MenuScreenState extends ConsumerState<MenuScreen> {
-  final TextEditingController _searchController = TextEditingController();
+  final _busqueda = TextEditingController();
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _busqueda.dispose();
     super.dispose();
   }
 
-  void _showProductDetail(BuildContext context, ProductoEntity producto) {
-    showModalBottomSheet(
+  void _abrirDetalle(ProductoEntity producto) {
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _ProductDetailModal(producto: producto),
+      showDragHandle: true,
+      builder: (_) => _ProductDetailSheet(producto: producto),
     );
+  }
+
+  String _nombreCategoria(ProductoEntity producto, List<CategoriaEntity> categorias) {
+    for (final c in categorias) {
+      if (c.id == producto.categoriaId) return c.nombre;
+    }
+    return 'Cafetería';
   }
 
   @override
   Widget build(BuildContext context) {
-    final menuState = ref.watch(menuViewModelProvider);
-    final productos = menuState.productosFiltrados;
+    final estado = ref.watch(menuViewModelProvider);
+    final productos = estado.productosFiltrados;
+    final carrito = ref.watch(cartViewModelProvider);
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(menuViewModelProvider.notifier).refresh(),
       color: AppColors.primary,
-      child: Column(
-        children: [
-          // Barra de Búsqueda instantánea
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (query) {
-                ref.read(menuViewModelProvider.notifier).setSearchQuery(query);
-              },
-              decoration: InputDecoration(
-                hintText: 'Buscar chilaquiles, tortas, café...',
-                prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
-                        onPressed: () {
-                          _searchController.clear();
-                          ref
-                              .read(menuViewModelProvider.notifier)
-                              .setSearchQuery('');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                filled: true,
-                fillColor: Colors.grey.shade100,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
+      onRefresh: () => ref.read(menuViewModelProvider.notifier).refresh(),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: TextField(
+            controller: _busqueda,
+            onChanged: (value) {
+              ref.read(menuViewModelProvider.notifier).setSearchQuery(value);
+              setState(() {});
+            },
+            decoration: InputDecoration(
+              hintText: 'Buscar chilaquiles, tortas, café...',
+              prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+              suffixIcon: _busqueda.text.isEmpty ? null : IconButton(
+                onPressed: () {
+                  _busqueda.clear();
+                  ref.read(menuViewModelProvider.notifier).setSearchQuery('');
+                  setState(() {});
+                },
+                icon: const Icon(Icons.close),
               ),
             ),
           ),
-
-          // Selector horizontal de Categorías
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _buildCategoryChip(
-                  id: 'todos',
-                  label: 'Todos',
-                  icon: '🍽️',
-                  isSelected: menuState.selectedCategoriaId == 'todos',
-                ),
-                ...menuState.categorias.map(
-                  (cat) => _buildCategoryChip(
-                    id: cat.id,
-                    label: cat.nombre,
-                    icon: cat.icono,
-                    isSelected: menuState.selectedCategoriaId == cat.id,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Lista de Productos
-          Expanded(
-            child: menuState.isLoading && productos.isEmpty
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  )
-                : productos.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: productos.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final prod = productos[index];
-                          return _buildProductCard(context, prod);
-                        },
-                      ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryChip({
-    required String id,
-    required String label,
-    required String icon,
-    required bool isSelected,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        avatar: Text(icon, style: const TextStyle(fontSize: 14)),
-        label: Text(label),
-        selected: isSelected,
-        selectedColor: AppColors.primary,
-        labelStyle: TextStyle(
-          color: isSelected ? Colors.white : AppColors.textPrimary,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 13,
         ),
-        backgroundColor: Colors.grey.shade200,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: isSelected ? AppColors.primary : Colors.transparent,
-          ),
-        ),
-        onSelected: (_) {
-          ref.read(menuViewModelProvider.notifier).selectCategory(id);
-        },
-      ),
-    );
-  }
-
-  Widget _buildProductCard(BuildContext context, ProductoEntity prod) {
-    return Card(
-      elevation: 1.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _showProductDetail(context, prod),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              // Imagen del producto con fallback
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 90,
-                  height: 90,
-                  color: AppColors.primary.withValues(alpha: 0.08),
-                  child: prod.imagenUrl.isNotEmpty
-                      ? Image.network(
-                          prod.imagenUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Center(
-                            child: Text('🍲', style: TextStyle(fontSize: 36)),
-                          ),
-                        )
-                      : const Center(
-                          child: Text('🍲', style: TextStyle(fontSize: 36)),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Información del producto
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      prod.nombre,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: AppColors.textPrimary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      prod.descripcion,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Precio y botón
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '\$${prod.precio.toStringAsFixed(2)} MXN',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: prod.stock > 0
-                                ? AppColors.success.withValues(alpha: 0.1)
-                                : Colors.grey.shade200,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            prod.stock > 0
-                                ? 'Stock: ${prod.stock}'
-                                : 'Agotado',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: prod.stock > 0
-                                  ? AppColors.success
-                                  : Colors.grey.shade600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              _categoriaChip('todos', 'Todos', '🍽️', estado.selectedCategoriaId),
+              for (final c in estado.categorias)
+                _categoriaChip(c.id, c.nombre, c.icono, estado.selectedCategoriaId),
             ],
           ),
         ),
-      ),
+        if (carrito.cantidadTotal > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '${carrito.cantidadTotal} producto(s) en tu carrito · Abre la pestaña Carrito',
+              style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        Expanded(
+          child: estado.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : estado.errorMessage != null
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(32),
+                  children: [
+                    const SizedBox(height: 110),
+                    const Icon(Icons.wifi_off_outlined, size: 56, color: AppColors.primary),
+                    const SizedBox(height: 18),
+                    const Text('No pudimos consultar el menú.', textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () => ref.read(menuViewModelProvider.notifier).refresh(),
+                      child: const Text('Volver a intentar'),
+                    ),
+                  ],
+                )
+              : productos.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(height: 130),
+                      Icon(Icons.restaurant_menu_outlined, size: 58, color: AppColors.primary),
+                      SizedBox(height: 14),
+                      Center(child: Text('No encontramos productos disponibles')),
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: productos.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final p = productos[index];
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _abrirDetalle(p),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: SizedBox(
+                                    height: 90,
+                                    width: 90,
+                                    child: _foto(p.imagenUrl),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(p.nombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                    const SizedBox(height: 3),
+                                    Text(_nombreCategoria(p, estado.categorias),
+                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                    if (p.descripcion.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(p.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                    ],
+                                    const SizedBox(height: 7),
+                                    Row(children: [
+                                      Expanded(child: Text('\$${p.precio.toStringAsFixed(2)} MXN',
+                                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold))),
+                                      Text(p.stock > 0 ? 'Stock: ${p.stock}' : 'Agotado',
+                                        style: TextStyle(color: p.stock > 0 ? AppColors.success : AppColors.error, fontSize: 11)),
+                                    ]),
+                                  ],
+                                )),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+        ),
+      ]),
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text('🔍', style: TextStyle(fontSize: 54)),
-            const SizedBox(height: 16),
-            const Text(
-              'No encontramos productos',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Prueba con otra palabra o selecciona una categoría diferente en el menú.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () {
-                _searchController.clear();
-                ref.read(menuViewModelProvider.notifier).setSearchQuery('');
-                ref.read(menuViewModelProvider.notifier).selectCategory('todos');
-              },
-              child: const Text('Ver todo el menú'),
-            ),
-          ],
-        ),
+  Widget _categoriaChip(String id, String nombre, String icono, String seleccionado) {
+    final activo = seleccionado == id;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        avatar: Text(icono),
+        label: Text(nombre),
+        selected: activo,
+        selectedColor: AppColors.primary,
+        labelStyle: TextStyle(color: activo ? Colors.white : AppColors.textPrimary),
+        onSelected: (_) => ref.read(menuViewModelProvider.notifier).selectCategory(id),
       ),
     );
   }
 }
 
-/// Modal detallado del producto para consultar especificaciones y ordenar (RF2).
-class _ProductDetailModal extends StatefulWidget {
-  final ProductoEntity producto;
+Widget _foto(String url) {
+  if (url.isEmpty) {
+    return const ColoredBox(
+      color: AppColors.surfaceVariant,
+      child: Center(child: Icon(Icons.restaurant, color: AppColors.primary, size: 34)),
+    );
+  }
+  return Image.network(
+    url,
+    fit: BoxFit.cover,
+    errorBuilder: (_, __, ___) => const ColoredBox(
+      color: AppColors.surfaceVariant,
+      child: Center(child: Icon(Icons.restaurant, color: AppColors.primary, size: 34)),
+    ),
+  );
+}
 
-  const _ProductDetailModal({required this.producto});
+class _ProductDetailSheet extends ConsumerStatefulWidget {
+  final ProductoEntity producto;
+  const _ProductDetailSheet({required this.producto});
 
   @override
-  State<_ProductDetailModal> createState() => _ProductDetailModalState();
+  ConsumerState<_ProductDetailSheet> createState() => _ProductDetailSheetState();
 }
 
-class _ProductDetailModalState extends State<_ProductDetailModal> {
+class _ProductDetailSheetState extends ConsumerState<_ProductDetailSheet> {
   int _cantidad = 1;
 
   @override
   Widget build(BuildContext context) {
-    final prod = widget.producto;
-    final total = prod.precio * _cantidad;
+    final p = widget.producto;
+    final total = p.precio * _cantidad;
+    final stockDisponible = p.disponible && p.stock > 0;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Tirador superior del modal
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Imagen grande
-          if (prod.imagenUrl.isNotEmpty)
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(22, 14, 22, MediaQuery.viewInsetsOf(context).bottom + 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.nombre, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          if (p.imagenUrl.isNotEmpty) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 180,
-                child: Image.network(
-                  prod.imagenUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    child: const Center(
-                      child: Text('🍽️', style: TextStyle(fontSize: 60)),
-                    ),
-                  ),
-                ),
-              ),
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(height: 150, width: double.infinity, child: _foto(p.imagenUrl)),
             ),
-          const SizedBox(height: 16),
-
-          // Nombre y precio unitario
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  prod.nombre,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '\$${prod.precio.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Descripción completa
-          Text(
-            prod.descripcion,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.textSecondary,
-              height: 1.4,
+            const SizedBox(height: 12),
+          ],
+          Text(p.descripcion.isEmpty ? 'Producto de la cafetería' : p.descripcion),
+          const SizedBox(height: 12),
+          Text('Disponibles: ${p.stock}', style: const TextStyle(color: AppColors.textSecondary)),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Text('Cantidad', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Spacer(),
+            IconButton(
+              onPressed: _cantidad <= 1 ? null : () => setState(() { _cantidad--; }),
+              icon: const Icon(Icons.remove_circle_outline),
             ),
-          ),
-          const SizedBox(height: 20),
-
-          // Selector de cantidad
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Cantidad:',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.remove),
-                    onPressed: _cantidad > 1
-                        ? () => setState(() => _cantidad--)
-                        : null,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      '$_cantidad',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.add),
-                    onPressed: _cantidad < prod.stock
-                        ? () => setState(() => _cantidad++)
-                        : null,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-
-          // Botón para agregar al carrito
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.shopping_bag_outlined),
-              label: Text(
-                'Agregar $_cantidad por \$${total.toStringAsFixed(2)} MXN',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              onPressed: prod.stock > 0
-                  ? () {
-                      Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '¡$_cantidad x ${prod.nombre} agregado al carrito!',
-                          ),
-                          backgroundColor: AppColors.success,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  : null,
+            Text('$_cantidad', style: const TextStyle(fontWeight: FontWeight.bold)),
+            IconButton(
+              onPressed: !stockDisponible || _cantidad >= p.stock
+                  ? null : () => setState(() { _cantidad++; }),
+              icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
             ),
+          ]),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: !stockDisponible ? null : () {
+              final agregado = ref.read(cartViewModelProvider.notifier)
+                  .agregar(p, cantidad: _cantidad);
+              final mensajes = ScaffoldMessenger.of(context);
+              Navigator.of(context).pop();
+              mensajes.showSnackBar(SnackBar(content: Text(agregado
+                  ? 'Agregado al carrito. Ve a la pestaña Carrito.'
+                  : 'No hay existencias suficientes para esa cantidad.')));
+            },
+            icon: const Icon(Icons.add_shopping_cart),
+            label: Text(stockDisponible
+                ? 'Agregar · \$${total.toStringAsFixed(2)} MXN'
+                : 'Agotado'),
           ),
-        ],
+        ]),
       ),
     );
   }
