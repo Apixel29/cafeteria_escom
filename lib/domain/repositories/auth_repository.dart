@@ -19,6 +19,7 @@ abstract class AuthRepository {
   /// Registra un nuevo usuario.
   Future<Either<Failure, UserEntity>> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   });

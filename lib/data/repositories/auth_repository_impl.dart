@@ -1,16 +1,13 @@
-import 'dart:async';
 import 'package:dartz/dartz.dart';
+
 import '../../core/errors/failures.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/local/auth_local_datasource.dart';
 import '../datasources/remote/auth_remote_datasource.dart';
 
-/// Implementación del repositorio de autenticación [AuthRepository].
-///
-/// Coordina la persistencia en almacenamiento seguro local ([AuthLocalDataSource])
-/// y la comunicación remota ([AuthRemoteDataSource]), aplicando principios de
-/// Clean Architecture y retorno funcional con [Either].
+/// Repositorio de autenticacion conectado al origen remoto de Supabase.
+/// La sesion real la administra Supabase, no se generan tokens falsos.
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource _remoteDataSource;
   final AuthLocalDataSource _localDataSource;
@@ -31,40 +28,46 @@ class AuthRepositoryImpl implements AuthRepository {
         email: email,
         password: password,
       );
-
-      // Persistir token de sesión seguro y caché de usuario
-      await _localDataSource.saveToken('token_${user.uid}_${DateTime.now().millisecondsSinceEpoch}');
       await _localDataSource.saveUser(user);
-
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error inesperado al iniciar sesión: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error inesperado al iniciar sesion: $e'),
+      );
     }
   }
 
   @override
   Future<Either<Failure, UserEntity>> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   }) async {
     try {
       final user = await _remoteDataSource.register(
         nombre: nombre,
+        apellidos: apellidos,
         email: email,
         password: password,
       );
 
-      await _localDataSource.saveToken('token_${user.uid}_${DateTime.now().millisecondsSinceEpoch}');
-      await _localDataSource.saveUser(user);
-
+      // Con confirmacion por correo activada, el registro no crea sesion.
+      // No conservamos un usuario local como si ya estuviera autenticado.
+      if (_remoteDataSource.getCurrentUser()?.uid == user.uid) {
+        await _localDataSource.saveUser(user);
+      } else {
+        await _localDataSource.clearAll();
+      }
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error inesperado en el registro: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error inesperado en el registro: $e'),
+      );
     }
   }
 
@@ -72,27 +75,30 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, UserEntity>> loginWithGoogle() async {
     try {
       final user = await _remoteDataSource.loginWithGoogle();
-
-      await _localDataSource.saveToken('token_google_${user.uid}');
       await _localDataSource.saveUser(user);
-
       return Right(user);
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error en Google Sign-In: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error inesperado con Google: $e'),
+      );
     }
   }
 
   @override
-  Future<Either<Failure, void>> sendPasswordReset({required String email}) async {
+  Future<Either<Failure, void>> sendPasswordReset({
+    required String email,
+  }) async {
     try {
       await _remoteDataSource.sendPasswordReset(email: email);
       return const Right(null);
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error al enviar correo de recuperación: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error al recuperar contrasena: $e'),
+      );
     }
   }
 
@@ -111,54 +117,51 @@ class AuthRepositoryImpl implements AuthRepository {
     String? avatarUrl,
   }) async {
     try {
-      final cached = await _localDataSource.getUser();
-      final uid = cached?.uid ?? _remoteDataSource.getCurrentUser()?.uid ?? 'unknown';
-
+      final current = _remoteDataSource.getCurrentUser();
+      if (current == null) {
+        return const Left(SessionExpiredFailure());
+      }
       final updated = await _remoteDataSource.updateProfile(
-        uid: uid,
+        uid: current.uid,
         nombre: nombre,
         avatarUrl: avatarUrl,
       );
-
       await _localDataSource.saveUser(updated);
       return Right(updated);
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error al actualizar perfil: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error al actualizar el perfil: $e'),
+      );
     }
   }
 
   @override
   Future<Either<Failure, UserEntity?>> checkAuthStatus() async {
     try {
-      final token = await _localDataSource.getToken();
-      if (token == null || token.isEmpty) {
+      // Supabase determina si hay una sesion autentica vigente.
+      // Nunca restaurar sesion desde un token simulado antiguo.
+      final user = await _remoteDataSource.restoreCurrentUser();
+      if (user == null) {
+        await _localDataSource.clearAll();
         return const Right(null);
       }
-
-      final cachedUser = await _localDataSource.getUser();
-      if (cachedUser != null) {
-        return Right(cachedUser);
-      }
-
-      final remoteUser = _remoteDataSource.getCurrentUser();
-      if (remoteUser != null) {
-        await _localDataSource.saveUser(remoteUser);
-        return Right(remoteUser);
-      }
-
-      return const Right(null);
+      await _localDataSource.saveUser(user);
+      return Right(user);
+    } on Failure catch (failure) {
+      return Left(failure);
     } catch (e) {
-      return Left(UnexpectedFailure(message: 'Error al verificar sesión: $e'));
+      return Left(
+        UnexpectedFailure(message: 'Error al verificar la sesion: $e'),
+      );
     }
   }
 
   @override
-  UserEntity? getCurrentUser() {
-    return _remoteDataSource.getCurrentUser();
-  }
+  UserEntity? getCurrentUser() => _remoteDataSource.getCurrentUser();
 
   @override
-  Stream<UserEntity?> get authStateChanges => _remoteDataSource.authStateChanges;
+  Stream<UserEntity?> get authStateChanges =>
+      _remoteDataSource.authStateChanges;
 }

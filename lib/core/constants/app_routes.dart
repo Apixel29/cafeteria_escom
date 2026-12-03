@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-// Importaciones de vistas (se irán creando en cada sprint)
 import '../../presentation/views/splash/splash_screen.dart';
 import '../../presentation/views/auth/login_screen.dart';
 import '../../presentation/views/auth/register_screen.dart';
 import '../../presentation/views/auth/forgot_password_screen.dart';
-import '../../presentation/views/home/home_screen.dart';
+import '../../presentation/views/auth/email_confirmed_screen.dart';
+import '../../presentation/views/home/access_home_screen.dart';
 import '../../presentation/views/profile/edit_profile_screen.dart';
 
-// ── Nombres de rutas (constantes) ─────────────────────────
 class AppRoutes {
   AppRoutes._();
 
   static const String splash = '/';
   static const String login = '/login';
   static const String register = '/register';
+  static const String emailConfirmed = '/email-confirmed';
   static const String forgotPassword = '/forgot-password';
   static const String home = '/home';
   static const String menu = '/menu';
@@ -36,7 +36,6 @@ class AppRoutes {
   static const String adminOrders = '/admin/orders';
 }
 
-// ── Provider del router ───────────────────────────────────
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -55,6 +54,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
+        path: AppRoutes.emailConfirmed,
+        builder: (context, state) => const EmailConfirmedScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
       ),
@@ -64,29 +67,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
-        // Sub-rutas del Home (bottom nav tabs)
+        builder: (context, state) => const AccessHomeScreen(),
         routes: [
           GoRoute(
             path: 'menu',
-            builder: (context, state) => const Placeholder(), // MenuScreen
+            builder: (context, state) => const Placeholder(),
           ),
           GoRoute(
             path: 'cart',
-            builder: (context, state) => const Placeholder(), // CartScreen
+            builder: (context, state) => const Placeholder(),
           ),
           GoRoute(
             path: 'orders',
-            builder: (context, state) => const Placeholder(), // OrdersScreen
+            builder: (context, state) => const Placeholder(),
           ),
           GoRoute(
             path: 'profile',
-            builder: (context, state) => const Placeholder(), // ProfileScreen
+            builder: (context, state) => const Placeholder(),
           ),
         ],
       ),
     ],
-    // Ruta de error 404
     errorBuilder: (context, state) => Scaffold(
       body: Center(
         child: Text('Ruta no encontrada: ${state.error}'),

@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../viewmodels/auth_viewmodel.dart';
+
+/// Primer panel de gestion.
+/// Las acciones de lectura/escritura se conectaran cuando esten listas
+/// las tablas y las politicas RLS; no fingimos datos ni accesos.
+class AdminDashboardScreen extends ConsumerWidget {
+  const AdminDashboardScreen({super.key});
+
+  Future<void> _cerrarSesion(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(authViewModelProvider.notifier).logout();
+      if (context.mounted) context.go('/login');
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cerrar sesión.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Gestión de CafeterIA'),
+        actions: [
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            onPressed: () => _cerrarSesion(context, ref),
+            icon: const Icon(Icons.logout_outlined),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.dashboard_customize_outlined,
+                      size: 36, color: Colors.white),
+                  SizedBox(height: 10),
+                  Text('Bienvenido a la gestión de la cafetería',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      )),
+                  SizedBox(height: 6),
+                  Text('Usuarios, catálogo, inventario y seguimiento de pedidos.',
+                      style: TextStyle(color: Colors.white)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text('Herramientas de gestión',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text('Las operaciones se habilitarán cuando conectemos las tablas y permisos de cada módulo.'),
+            const SizedBox(height: 14),
+            ..._sections.map((section) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(14),
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                    child: Icon(section.icon, color: AppColors.primary),
+                  ),
+                  title: Text(section.title,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(section.subtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _AdminSectionScreen(section: section),
+                    ),
+                  ),
+                ),
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionData {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<String> nextTasks;
+
+  const _SectionData({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.nextTasks,
+  });
+}
+
+const _sections = <_SectionData>[
+  _SectionData(
+    icon: Icons.people_outline,
+    title: 'Usuarios y personal',
+    subtitle: 'Cuentas, asignaciones y accesos',
+    nextTasks: [
+      'Consultar usuarios autorizados desde Supabase',
+      'Gestionar el personal de la cafetería',
+      'Registrar y auditar los cambios de acceso',
+    ],
+  ),
+  _SectionData(
+    icon: Icons.restaurant_menu_outlined,
+    title: 'Productos e inventario',
+    subtitle: 'Catálogo, precios y disponibilidad',
+    nextTasks: [
+      'Agregar y editar productos',
+      'Actualizar precios y existencias',
+      'Activar o desactivar productos agotados',
+    ],
+  ),
+  _SectionData(
+    icon: Icons.receipt_long_outlined,
+    title: 'Pedidos y entregas',
+    subtitle: 'Seguimiento de recolecciones y salones',
+    nextTasks: [
+      'Consultar pedidos pendientes y completados',
+      'Distinguir recolección y entrega a salón',
+      'Revisar cancelaciones y motivos',
+    ],
+  ),
+];
+
+class _AdminSectionScreen extends StatelessWidget {
+  final _SectionData section;
+
+  const _AdminSectionScreen({required this.section});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(section.title)),
+      body: ListView(
+        padding: const EdgeInsets.all(22),
+        children: [
+          Icon(section.icon, size: 52, color: AppColors.primary),
+          const SizedBox(height: 14),
+          Text(section.subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 18),
+          const Text('Funciones que implementaremos en este módulo:',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          ...section.nextTasks.map((task) => ListTile(
+                leading: const Icon(Icons.check_circle_outline,
+                    color: AppColors.primary),
+                title: Text(task),
+              )),
+          const SizedBox(height: 12),
+          const Text('Este módulo aún no modifica datos de Supabase.',
+              textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+}

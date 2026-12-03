@@ -1,11 +1,9 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/user_model.dart';
 import '../../../core/errors/failures.dart';
+import 'supabase_auth_service.dart';
 
-/// Contrato para el DataSource remoto de autenticación.
+/// Contrato de autenticacion de CafeterIA ESCOM.
 abstract class AuthRemoteDataSource {
   Future<UserModel> login({
     required String email,
@@ -14,269 +12,127 @@ abstract class AuthRemoteDataSource {
 
   Future<UserModel> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   });
 
   Future<UserModel> loginWithGoogle();
-
   Future<void> sendPasswordReset({required String email});
-
   Future<void> logout();
-
   Future<UserModel> updateProfile({
     required String uid,
     required String nombre,
     String? avatarUrl,
   });
-
   UserModel? getCurrentUser();
-
   Stream<UserModel?> get authStateChanges;
+
+  /// Carga el perfil y rol actuales de forma asincrona.
+  /// La implementacion base conserva compatibilidad con mocks anteriores.
+  Future<UserModel?> restoreCurrentUser() async => getCurrentUser();
 }
 
-/// Implementación de [AuthRemoteDataSource] utilizando Firebase Auth,
-/// Google Sign-In y Cloud Firestore.
-///
-/// Si Firebase aún no ha sido inicializado en el entorno (por ejemplo,
-/// durante pruebas locales o antes de registrar google-services.json),
-/// activa un fallback controlado para garantizar 0% de fallos en demo.
+/// Implementacion REAL de Supabase Auth + public.profiles + public.user_roles.
+/// Nunca determina roles por contenido de correos electronicos.
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
-  final FirebaseAuth? _auth;
-  final FirebaseFirestore? _firestore;
-  final GoogleSignIn _googleSignIn;
-
-  // Cache simulado en memoria para modo fallback/offline de pruebas
-  UserModel? _simulatedUser;
-
-  AuthRemoteDataSourceImpl({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-    GoogleSignIn? googleSignIn,
-  })  : _auth = auth,
-        _firestore = firestore,
-        _googleSignIn = googleSignIn ?? GoogleSignIn();
-
-  bool get _isFirebaseReady {
-    try {
-      return Firebase.apps.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  FirebaseAuth get _firebaseAuth => _auth ?? FirebaseAuth.instance;
-  FirebaseFirestore get _db => _firestore ?? FirebaseFirestore.instance;
+  final SupabaseClient _client = Supabase.instance.client;
+  final SupabaseAuthService _service = SupabaseAuthService();
+  UserModel? _cachedUser;
 
   @override
   Future<UserModel> login({
     required String email,
     required String password,
   }) async {
-    if (!_isFirebaseReady) {
-      // Modo seguro de demostración / offline
-      await Future.delayed(const Duration(milliseconds: 600));
-      if (email.contains('error')) {
-        throw const AuthFailure(message: 'Credenciales inválidas');
-      }
-      final user = UserModel(
-        uid: 'user_${email.hashCode.abs()}',
-        nombre: email.split('@').first.toUpperCase(),
-        email: email,
-        avatarUrl: 'https://api.dicebear.com/7.x/bottts/png?seed=${email.hashCode}',
-        rol: email.contains('admin') ? 'admin' : 'user',
-        creadoEn: DateTime.now().subtract(const Duration(days: 30)),
-      );
-      _simulatedUser = user;
-      return user;
-    }
-
     try {
-      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+      final result = await _service.iniciarSesion(
         email: email,
         password: password,
       );
-
-      final firebaseUser = credential.user!;
-      String rol = 'user';
-
-      // Recuperar rol y datos extendidos de Firestore
-      try {
-        final doc = await _db.collection('users').doc(firebaseUser.uid).get();
-        if (doc.exists && doc.data() != null) {
-          rol = doc.data()!['rol'] as String? ?? 'user';
-        }
-      } catch (_) {}
-
-      return UserModel.fromFirebaseUser(firebaseUser, rol: rol);
-    } on FirebaseAuthException catch (e) {
-      switch (e.code) {
-        case 'user-not-found':
-        case 'wrong-password':
-        case 'invalid-credential':
-          throw const AuthFailure(
-            message: 'Correo o contraseña incorrectos. Verifica tus credenciales.',
-          );
-        case 'user-disabled':
-          throw const AuthFailure(
-            message: 'Esta cuenta ha sido inhabilitada por el administrador.',
-          );
-        case 'invalid-email':
-          throw const AuthFailure(
-            message: 'El formato del correo electrónico no es válido.',
-          );
-        default:
-          throw AuthFailure(message: e.message ?? 'Error de autenticación.');
+      final user = result.user;
+      if (user == null || result.session == null) {
+        throw const AuthFailure(
+          message: 'No se pudo abrir la sesion. Verifica tu correo.',
+        );
       }
+      return await _loadUser(user);
+    } on AuthException catch (e) {
+      throw AuthFailure(message: e.message);
+    } on Failure {
+      rethrow;
     } catch (e) {
-      throw ServerFailure(message: 'Error al conectar con el servidor: $e');
+      throw ServerFailure(message: 'Error al iniciar sesion: $e');
     }
   }
 
   @override
   Future<UserModel> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   }) async {
-    if (!_isFirebaseReady) {
-      await Future.delayed(const Duration(milliseconds: 700));
-      final user = UserModel(
-        uid: 'user_${DateTime.now().millisecondsSinceEpoch}',
-        nombre: nombre,
-        email: email,
-        avatarUrl: 'https://api.dicebear.com/7.x/bottts/png?seed=${email.hashCode}',
-        rol: email.contains('admin') ? 'admin' : 'user',
-        creadoEn: DateTime.now(),
-      );
-      _simulatedUser = user;
-      return user;
-    }
-
     try {
-      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+      final result = await _service.registrarUsuario(
+        nombre: nombre,
+        apellidos: apellidos,
         email: email,
         password: password,
       );
-
-      final firebaseUser = credential.user!;
-      await firebaseUser.updateDisplayName(nombre);
-
-      final userModel = UserModel(
-        uid: firebaseUser.uid,
-        nombre: nombre,
-        email: email,
-        avatarUrl: '',
-        rol: 'user',
-        creadoEn: DateTime.now(),
-      );
-
-      // Persistir documento del usuario en Cloud Firestore
-      await _db.collection('users').doc(firebaseUser.uid).set(userModel.toJson());
-
-      return userModel;
-    } on FirebaseAuthException catch (e) {
-      switch (e.code) {
-        case 'email-already-in-use':
-          throw const EmailAlreadyInUseFailure();
-        case 'weak-password':
-          throw const WeakPasswordFailure();
-        case 'invalid-email':
-          throw const AuthFailure(message: 'El formato de correo no es válido.');
-        default:
-          throw AuthFailure(message: e.message ?? 'Error en el registro.');
+      final user = result.user;
+      if (user == null) {
+        throw const AuthFailure(message: 'No se pudo registrar la cuenta.');
       }
+      // Con Confirm email activado, result.session es null.
+      // NO creamos una sesion local ni damos acceso al menu.
+      if (result.session != null) {
+        return await _loadUser(user);
+      }
+      return UserModel(
+        uid: user.id,
+        nombre: nombre.trim(),
+        apellidos: apellidos.trim(),
+        email: email.trim().toLowerCase(),
+        avatarUrl: '',
+        rol: 'cliente',
+        creadoEn: DateTime.tryParse(user.createdAt) ?? DateTime.now(),
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(message: e.message);
+    } on ArgumentError catch (e) {
+      throw AuthFailure(message: e.message?.toString() ?? 'Datos invalidos.');
+    } on Failure {
+      rethrow;
     } catch (e) {
-      throw ServerFailure(message: 'Error al registrar usuario: $e');
+      throw ServerFailure(message: 'Error al registrar la cuenta: $e');
     }
   }
 
   @override
   Future<UserModel> loginWithGoogle() async {
-    if (!_isFirebaseReady) {
-      await Future.delayed(const Duration(milliseconds: 800));
-      final user = UserModel(
-        uid: 'google_user_escom_99',
-        nombre: 'Comunidad Politécnica',
-        email: 'estudiante.ipn@alumno.ipn.mx',
-        avatarUrl: 'https://api.dicebear.com/7.x/bottts/png?seed=ipn',
-        rol: 'user',
-        creadoEn: DateTime.now(),
-      );
-      _simulatedUser = user;
-      return user;
-    }
-
-    try {
-      final googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) {
-        throw const AuthFailure(message: 'Inicio de sesión con Google cancelado.');
-      }
-
-      final googleAuth = await googleUser.authentication;
-      final AuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      final userCredential = await _firebaseAuth.signInWithCredential(credential);
-      final firebaseUser = userCredential.user!;
-
-      // Comprobar / registrar en Firestore
-      final userDoc = await _db.collection('users').doc(firebaseUser.uid).get();
-      String rol = 'user';
-
-      if (!userDoc.exists) {
-        final newUser = UserModel(
-          uid: firebaseUser.uid,
-          nombre: firebaseUser.displayName ?? googleUser.displayName ?? 'Estudiante ESCOM',
-          email: firebaseUser.email ?? googleUser.email,
-          avatarUrl: firebaseUser.photoURL ?? googleUser.photoUrl ?? '',
-          rol: 'user',
-          creadoEn: DateTime.now(),
-        );
-        await _db.collection('users').doc(firebaseUser.uid).set(newUser.toJson());
-        return newUser;
-      } else {
-        rol = userDoc.data()?['rol'] as String? ?? 'user';
-        return UserModel.fromFirebaseUser(firebaseUser, rol: rol);
-      }
-    } catch (e) {
-      if (e is Failure) rethrow;
-      throw AuthFailure(message: 'Error con Google Sign-In: $e');
-    }
+    // Desactivado hasta configurar OAuth de Google real en Supabase.
+    // Ya NO devolvemos la identidad ficticia Comunidad Politecnica.
+    throw const AuthFailure(
+      message: 'El inicio de sesion con Google aun no esta configurado. '
+          'Usa tu correo y contrasena por ahora.',
+    );
   }
 
   @override
   Future<void> sendPasswordReset({required String email}) async {
-    if (!_isFirebaseReady) {
-      await Future.delayed(const Duration(milliseconds: 500));
-      return;
-    }
-
-    try {
-      await _firebaseAuth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      throw AuthFailure(
-        message: e.message ?? 'No se pudo enviar el correo de recuperación.',
-      );
-    } catch (e) {
-      throw ServerFailure(message: 'Error de servidor: $e');
-    }
+    // Requiere configurar deep links y pantalla de cambio de contrasena.
+    // No afirmamos enviar una recuperacion que la app no puede completar.
+    throw const AuthFailure(
+      message: 'La recuperacion de contrasena se habilitara cuando '
+          'configuremos el enlace de retorno a la aplicacion.',
+    );
   }
 
   @override
   Future<void> logout() async {
-    _simulatedUser = null;
-    if (!_isFirebaseReady) {
-      return;
-    }
-    try {
-      await Future.wait([
-        _firebaseAuth.signOut(),
-        _googleSignIn.signOut(),
-      ]);
-    } catch (_) {}
+    await _service.cerrarSesion();
+    _cachedUser = null;
   }
 
   @override
@@ -285,61 +141,99 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String nombre,
     String? avatarUrl,
   }) async {
-    if (!_isFirebaseReady) {
-      await Future.delayed(const Duration(milliseconds: 400));
-      final updated = (_simulatedUser ??
-              UserModel(
-                uid: uid,
-                nombre: nombre,
-                email: 'estudiante@ipn.mx',
-                avatarUrl: avatarUrl ?? '',
-                rol: 'user',
-                creadoEn: DateTime.now(),
-              ))
-          .copyWith(nombre: nombre, avatarUrl: avatarUrl);
-      _simulatedUser = updated;
-      return updated;
+    if (_client.auth.currentSession == null ||
+        _client.auth.currentUser?.id != uid) {
+      throw const SessionExpiredFailure();
     }
-
+    if (nombre.trim().length < 2) {
+      throw const AuthFailure(message: 'Ingresa un nombre valido.');
+    }
     try {
-      final currentUser = _firebaseAuth.currentUser;
-      if (currentUser != null) {
-        await currentUser.updateDisplayName(nombre);
-        if (avatarUrl != null && avatarUrl.isNotEmpty) {
-          await currentUser.updatePhotoURL(avatarUrl);
-        }
-      }
-
-      final updateData = <String, dynamic>{'nombre': nombre};
-      if (avatarUrl != null) {
-        updateData['avatarUrl'] = avatarUrl;
-      }
-
-      await _db.collection('users').doc(uid).update(updateData);
-
-      final doc = await _db.collection('users').doc(uid).get();
-      return UserModel.fromJson(doc.data()!);
+      await _client.from('profiles').update({
+        'nombre': nombre.trim(),
+        if (avatarUrl != null) 'avatar_url': avatarUrl,
+      }).eq('id', uid);
+      return await _loadUser(_client.auth.currentUser!);
+    } on AuthException catch (e) {
+      throw AuthFailure(message: e.message);
     } catch (e) {
-      throw ServerFailure(message: 'Error al actualizar perfil: $e');
+      throw ServerFailure(message: 'No se pudo actualizar el perfil: $e');
     }
   }
 
   @override
   UserModel? getCurrentUser() {
-    if (!_isFirebaseReady) {
-      return _simulatedUser;
-    }
-    final user = _firebaseAuth.currentUser;
-    return user != null ? UserModel.fromFirebaseUser(user) : null;
+    if (_client.auth.currentSession == null) return null;
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    if (_cachedUser?.uid == user.id) return _cachedUser;
+    return _fromMetadata(user);
   }
 
   @override
-  Stream<UserModel?> get authStateChanges {
-    if (!_isFirebaseReady) {
-      return Stream.value(_simulatedUser);
+  Future<UserModel?> restoreCurrentUser() async {
+    if (_client.auth.currentSession == null) {
+      _cachedUser = null;
+      return null;
     }
-    return _firebaseAuth
-        .authStateChanges()
-        .map((user) => user != null ? UserModel.fromFirebaseUser(user) : null);
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    return _loadUser(user);
+  }
+
+  @override
+  Stream<UserModel?> get authStateChanges =>
+      _client.auth.onAuthStateChange.map((change) {
+        final user = change.session?.user;
+        if (user == null) {
+          _cachedUser = null;
+          return null;
+        }
+        return _cachedUser?.uid == user.id ? _cachedUser : _fromMetadata(user);
+      });
+
+  UserModel _fromMetadata(User user) {
+    final metadata = user.userMetadata ?? <String, dynamic>{};
+    return UserModel(
+      uid: user.id,
+      nombre: (metadata['nombre'] ?? metadata['given_name'] ?? '').toString(),
+      apellidos: (metadata['apellidos'] ?? metadata['family_name'] ?? '')
+          .toString(),
+      email: user.email ?? '',
+      avatarUrl: (metadata['avatar_url'] ?? '').toString(),
+      rol: 'cliente', // Rol provisional hasta consultar user_roles.
+      creadoEn: DateTime.tryParse(user.createdAt) ?? DateTime.now(),
+    );
+  }
+
+  Future<UserModel> _loadUser(User user) async {
+    // La tabla profiles fue creada con RLS para el propio usuario.
+    final profile = await _client
+        .from('profiles')
+        .select('nombre, apellidos, avatar_url, created_at')
+        .eq('id', user.id)
+        .maybeSingle();
+    // Los roles solo pueden consultarse, no alterarse desde la app.
+    final role = await _client
+        .from('user_roles')
+        .select('rol')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+    final fallback = _fromMetadata(user);
+    final model = UserModel(
+      uid: user.id,
+      nombre: (profile?['nombre'] ?? fallback.nombre).toString(),
+      apellidos: (profile?['apellidos'] ?? fallback.apellidos).toString(),
+      email: user.email ?? '',
+      avatarUrl: (profile?['avatar_url'] ?? fallback.avatarUrl).toString(),
+      rol: (role?['rol'] ?? 'cliente').toString(),
+      creadoEn: DateTime.tryParse(
+            (profile?['created_at'] ?? user.createdAt).toString(),
+          ) ??
+          DateTime.now(),
+    );
+    _cachedUser = model;
+    return model;
   }
 }

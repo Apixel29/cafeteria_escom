@@ -149,6 +149,7 @@ class AuthViewModel extends StateNotifier<AuthState> {
   /// Registra un nuevo usuario
   Future<bool> register({
     required String nombre,
+    required String apellidos,
     required String email,
     required String password,
   }) async {
@@ -156,23 +157,25 @@ class AuthViewModel extends StateNotifier<AuthState> {
 
     final result = await _registerUseCase(
       nombre: nombre,
+      apellidos: apellidos,
       email: email,
       password: password,
     );
 
-    return result.fold(
-      (failure) {
-        state = state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: failure.message,
-        );
+    return await result.fold(
+      (failure) async {
+        state = AuthState(status: AuthStatus.error, errorMessage: failure.message);
         return false;
       },
-      (user) {
-        state = state.copyWith(
-          status: AuthStatus.authenticated,
-          user: user,
-          clearError: true,
+      (user) async {
+        final statusResult = await _checkAuthStatusUseCase();
+        final isActive = statusResult.fold(
+          (_) => false,
+          (current) => current != null && current.uid == user.uid,
+        );
+        state = AuthState(
+          status: isActive ? AuthStatus.authenticated : AuthStatus.unauthenticated,
+          user: isActive ? user : null,
         );
         return true;
       },
