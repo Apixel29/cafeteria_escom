@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../presentation/views/splash/splash_screen.dart';
 import '../../presentation/views/auth/login_screen.dart';
 import '../../presentation/views/auth/register_screen.dart';
 import '../../presentation/views/auth/forgot_password_screen.dart';
+import '../../presentation/views/auth/reset_password_screen.dart';
 import '../../presentation/views/auth/email_confirmed_screen.dart';
 import '../../presentation/views/home/access_home_screen.dart';
 import '../../presentation/views/profile/edit_profile_screen.dart';
@@ -18,6 +19,7 @@ class AppRoutes {
   static const String register = '/register';
   static const String emailConfirmed = '/email-confirmed';
   static const String forgotPassword = '/forgot-password';
+  static const String resetPassword = '/reset-password';
   static const String home = '/home';
   static const String menu = '/menu';
   static const String categoryDetail = '/menu/:categoriaId';
@@ -60,6 +62,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        redirect: (context, state) {
+          final desdeRecuperacion = state.extra == true;
+          final tieneSesion =
+              Supabase.instance.client.auth.currentSession != null;
+
+          if (!desdeRecuperacion || !tieneSesion) {
+            return AppRoutes.forgotPassword;
+          }
+
+          return null;
+        },
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
         path: AppRoutes.editProfile,

@@ -5,10 +5,7 @@ import 'supabase_auth_service.dart';
 
 /// Contrato de autenticacion de CafeterIA ESCOM.
 abstract class AuthRemoteDataSource {
-  Future<UserModel> login({
-    required String email,
-    required String password,
-  });
+  Future<UserModel> login({required String email, required String password});
 
   Future<UserModel> register({
     required String nombre,
@@ -114,19 +111,24 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     // Desactivado hasta configurar OAuth de Google real en Supabase.
     // Ya NO devolvemos la identidad ficticia Comunidad Politecnica.
     throw const AuthFailure(
-      message: 'El inicio de sesion con Google aun no esta configurado. '
+      message:
+          'El inicio de sesion con Google aun no esta configurado. '
           'Usa tu correo y contrasena por ahora.',
     );
   }
 
   @override
   Future<void> sendPasswordReset({required String email}) async {
-    // Requiere configurar deep links y pantalla de cambio de contrasena.
-    // No afirmamos enviar una recuperacion que la app no puede completar.
-    throw const AuthFailure(
-      message: 'La recuperacion de contrasena se habilitara cuando '
-          'configuremos el enlace de retorno a la aplicacion.',
-    );
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo: 'com.escom.cafeteriaescom://reset-password/',
+      );
+    } on AuthException catch (e) {
+      throw AuthFailure(message: e.message);
+    } catch (e) {
+      throw ServerFailure(message: 'No se pudo solicitar la recuperación: $e');
+    }
   }
 
   @override
@@ -149,10 +151,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw const AuthFailure(message: 'Ingresa un nombre valido.');
     }
     try {
-      await _client.from('profiles').update({
-        'nombre': nombre.trim(),
-        if (avatarUrl != null) 'avatar_url': avatarUrl,
-      }).eq('id', uid);
+      await _client
+          .from('profiles')
+          .update({
+            'nombre': nombre.trim(),
+            if (avatarUrl != null) 'avatar_url': avatarUrl,
+          })
+          .eq('id', uid);
       return await _loadUser(_client.auth.currentUser!);
     } on AuthException catch (e) {
       throw AuthFailure(message: e.message);
@@ -228,7 +233,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       email: user.email ?? '',
       avatarUrl: (profile?['avatar_url'] ?? fallback.avatarUrl).toString(),
       rol: (role?['rol'] ?? 'cliente').toString(),
-      creadoEn: DateTime.tryParse(
+      creadoEn:
+          DateTime.tryParse(
             (profile?['created_at'] ?? user.createdAt).toString(),
           ) ??
           DateTime.now(),

@@ -38,9 +38,23 @@ class _CafeteriaAppState extends ConsumerState<CafeteriaApp> {
     );
 
     // Supabase procesa el enlace y emite un cambio de autenticacion.
-    _suscripcionAuth =
-        Supabase.instance.client.auth.onAuthStateChange.listen(
-      (_) => _mostrarConfirmacionSiProcede(),
+    _suscripcionAuth = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (data) {
+        debugPrint('EVENTO SUPABASE: ${data.event}');
+
+        if (data.event == AuthChangeEvent.passwordRecovery) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ref.read(appRouterProvider).go(
+                  AppRoutes.resetPassword,
+                  extra: true,
+                );
+          });
+          return;
+        }
+
+        _mostrarConfirmacionSiProcede();
+      },
       onError: (Object error, StackTrace stackTrace) {
         debugPrint('Error al verificar sesion de Supabase: $error');
       },
@@ -70,8 +84,7 @@ class _CafeteriaAppState extends ConsumerState<CafeteriaApp> {
   }
 
   void _mostrarConfirmacionSiProcede() {
-    if (!mounted || !_enlaceConfirmacionRecibido ||
-        _navegacionProgramada) {
+    if (!mounted || !_enlaceConfirmacionRecibido || _navegacionProgramada) {
       return;
     }
 
