@@ -40,8 +40,6 @@ class _CafeteriaAppState extends ConsumerState<CafeteriaApp> {
     // Supabase procesa el enlace y emite un cambio de autenticacion.
     _suscripcionAuth = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
-        debugPrint('EVENTO SUPABASE: ${data.event}');
-
         if (data.event == AuthChangeEvent.passwordRecovery) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
