@@ -20,6 +20,7 @@ class StaffHomeScreen extends ConsumerStatefulWidget {
 class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
   late Future<List<Map<String, dynamic>>> _pedidosFuture;
   String _filtro = 'todos';
+  String _tipoEntrega = 'todos';
   final Set<String> _procesando = <String>{};
 
   @override
@@ -143,7 +144,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('¿Pedido listo?'),
         content: const Text(
-          'Se marcará como listo para recoger o entregar al salón.'),
+            'Se marcará como listo para recoger o entregar al salón.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -178,8 +179,105 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         : DateFormat('dd/MM/yyyy · HH:mm').format(fecha.toLocal());
   }
 
+  Widget _resumenPedidos(List<Map<String, dynamic>> pedidos) {
+    final estados = <(String, String, IconData, Color)>[
+      (
+        'pendiente',
+        'Pendientes',
+        Icons.schedule,
+        AppColors.warning,
+      ),
+      (
+        'listo',
+        'Listos',
+        Icons.inventory_2_outlined,
+        AppColors.info,
+      ),
+      (
+        'completado',
+        'Entregados',
+        Icons.check_circle_outline,
+        AppColors.success,
+      ),
+      (
+        'cancelado',
+        'Cancelados',
+        Icons.cancel_outlined,
+        AppColors.error,
+      ),
+    ];
+
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      mainAxisExtent: 110,
+      children: [
+        for (final item in estados)
+          Card(
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: _filtro == item.$1 ? item.$4 : AppColors.divider,
+                width: _filtro == item.$1 ? 2 : 1,
+              ),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                setState(() {
+                  _filtro = _filtro == item.$1 ? 'todos' : item.$1;
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          item.$3,
+                          color: item.$4,
+                          size: 28,
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${pedidos.where(
+                                (p) => p['estado'] == item.$1,
+                              ).length}',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.bold,
+                            color: item.$4,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      item.$2,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _pedidoCard(Map<String, dynamic> p) {
     final id = p['id']?.toString() ?? '';
+    final folio = id.isEmpty ? 'SIN REF.' : id.split('-').first.toUpperCase();
     final estado = p['estado']?.toString() ?? '';
     final salon = p['salon']?.toString();
     final esSalon = p['tipo_entrega'] == 'salon';
@@ -191,13 +289,16 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     Color colorEstado;
     switch (estado) {
       case 'pendiente':
-        colorEstado = AppColors.statusPending;
+        colorEstado = AppColors.warning;
         break;
       case 'listo':
-        colorEstado = AppColors.statusReady;
+        colorEstado = AppColors.info;
+        break;
+      case 'completado':
+        colorEstado = AppColors.success;
         break;
       case 'cancelado':
-        colorEstado = AppColors.statusCancelled;
+        colorEstado = AppColors.error;
         break;
       default:
         colorEstado = AppColors.textSecondary;
@@ -210,24 +311,39 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              'Pedido #$folio',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: Text(
                     esSalon ? 'Entrega al salón' : 'Recoger en cafetería',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: colorEstado.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
-                    estado.isEmpty ? 'Sin estado' : '${estado[0].toUpperCase()}${estado.substring(1)}',
+                    estado.isEmpty
+                        ? 'Sin estado'
+                        : '${estado[0].toUpperCase()}${estado.substring(1)}',
                     style: TextStyle(
-                      color: colorEstado, fontWeight: FontWeight.w700, fontSize: 12),
+                        color: colorEstado,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12),
                   ),
                 ),
               ],
@@ -238,7 +354,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
             ],
             const SizedBox(height: 6),
             Text(_fecha(p['created_at']),
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary)),
             const Divider(height: 20),
             for (final detalle in detalles)
               if (detalle is Map)
@@ -281,8 +398,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('Entrega pendiente de confirmación con QR.',
-                    style: TextStyle(fontSize: 12,
-                      color: AppColors.textSecondary)),
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
                 ),
             ],
           ],
@@ -328,10 +445,11 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_outline, size: 54, color: AppColors.primary),
+                    const Icon(Icons.lock_outline,
+                        size: 54, color: AppColors.primary),
                     const SizedBox(height: 12),
                     const Text('No pudimos consultar los pedidos.',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: _actualizarLista,
@@ -343,19 +461,110 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
             );
           }
           final pedidos = snapshot.data ?? <Map<String, dynamic>>[];
-          final visibles = _filtro == 'todos'
-              ? pedidos
-              : pedidos.where((p) => p['estado'] == _filtro).toList();
+          final visibles = pedidos.where((p) {
+            final coincideEstado = _filtro == 'todos' || p['estado'] == _filtro;
+
+            final coincideEntrega =
+                _tipoEntrega == 'todos' || p['tipo_entrega'] == _tipoEntrega;
+
+            return coincideEstado && coincideEntrega;
+          }).toList();
           return RefreshIndicator(
             onRefresh: _actualizarLista,
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('Operación diaria',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Text('${pedidos.length} pedidos recientes',
-                  style: const TextStyle(color: AppColors.textSecondary)),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [
+                        AppColors.primaryDark,
+                        AppColors.primary,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.local_cafe_outlined,
+                        color: Colors.white,
+                        size: 34,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Panel del empleado',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Gestión de pedidos y entregas',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '${pedidos.length} pedidos recientes',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Resumen de pedidos',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _resumenPedidos(pedidos),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton.icon(
+                    onPressed: _abrirEscaner,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text(
+                      'Escanear QR de entrega',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Gestión de pedidos',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -373,6 +582,15 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                           child: ChoiceChip(
                             label: Text(item.$2),
                             selected: _filtro == item.$1,
+                            selectedColor: AppColors.primary,
+                            backgroundColor: AppColors.surfaceVariant,
+                            checkmarkColor: Colors.white,
+                            labelStyle: TextStyle(
+                              color: _filtro == item.$1
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
                             onSelected: (_) => setState(() {
                               _filtro = item.$1;
                             }),
@@ -381,11 +599,50 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
+                const Text(
+                  'Tipo de entrega',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final item in const <(String, String)>[
+                      ('todos', 'Todos'),
+                      ('pickup', 'Pickup'),
+                      ('salon', 'Entrega al salón'),
+                    ])
+                      ChoiceChip(
+                        label: Text(item.$2),
+                        selected: _tipoEntrega == item.$1,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppColors.surfaceVariant,
+                        checkmarkColor: Colors.white,
+                        labelStyle: TextStyle(
+                          color: _tipoEntrega == item.$1
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        onSelected: (_) {
+                          setState(() {
+                            _tipoEntrega = item.$1;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 if (visibles.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 65),
-                    child: Center(child: Text('No hay pedidos en esta sección.')),
+                    child:
+                        Center(child: Text('No hay pedidos en esta sección.')),
                   ),
                 ...visibles.map(_pedidoCard),
               ],
@@ -401,7 +658,8 @@ class _MotivoCancelacionDialog extends StatefulWidget {
   const _MotivoCancelacionDialog();
 
   @override
-  State<_MotivoCancelacionDialog> createState() => _MotivoCancelacionDialogState();
+  State<_MotivoCancelacionDialog> createState() =>
+      _MotivoCancelacionDialogState();
 }
 
 class _MotivoCancelacionDialogState extends State<_MotivoCancelacionDialog> {
