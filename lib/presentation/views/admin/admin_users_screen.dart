@@ -1,3 +1,4 @@
+import 'admin_resumen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,6 +18,7 @@ class AdminUsersScreen extends StatefulWidget {
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
   late Future<List<_Persona>> _usuariosFuture;
   String _busqueda = '';
+  int _indicadorRol = 0;
   String? _cuentaEnProceso;
 
   @override
@@ -80,7 +82,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Text(
                   persona.nombreCompleto,
                   style: Theme.of(ctx).textTheme.titleMedium,
@@ -252,10 +255,19 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
                   final todos = snapshot.data ?? <_Persona>[];
                   final filtrados = todos.where((persona) {
-                    return persona.nombreCompleto
+                    final coincideBusqueda = persona.nombreCompleto
                             .toLowerCase()
                             .contains(_busqueda) ||
                         persona.correo.toLowerCase().contains(_busqueda);
+
+                    final coincideRol = switch (_indicadorRol) {
+                      1 => persona.tipoAcceso == 'Cliente',
+                      2 => persona.tipoAcceso == 'Personal',
+                      3 => persona.tipoAcceso == 'Cuenta protegida',
+                      _ => true,
+                    };
+
+                    return coincideBusqueda && coincideRol;
                   }).toList();
 
                   return RefreshIndicator(
@@ -264,6 +276,65 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
                       children: [
+                        AdminResumen(
+                          indicadorSeleccionado: _indicadorRol,
+                          onIndicadorSeleccionado: (index) {
+                            setState(() {
+                              _indicadorRol = index;
+                            });
+                          },
+                          titulo: 'Gestión de usuarios',
+                          subtitulo: 'Administración de cuentas y permisos',
+                          descripcion: '${todos.length} cuentas registradas',
+                          icono: Icons.people_outline,
+                          indicadores: [
+                            (
+                              'Total de usuarios',
+                              todos.length,
+                              Icons.groups_outlined,
+                              AppColors.primary,
+                            ),
+                            (
+                              'Clientes',
+                              todos
+                                  .where(
+                                    (p) => p.tipoAcceso == 'Cliente',
+                                  )
+                                  .length,
+                              Icons.person_outline,
+                              AppColors.info,
+                            ),
+                            (
+                              'Trabajadores',
+                              todos
+                                  .where(
+                                    (p) => p.tipoAcceso == 'Personal',
+                                  )
+                                  .length,
+                              Icons.badge_outlined,
+                              AppColors.warning,
+                            ),
+                            (
+                              'Administrador',
+                              todos
+                                  .where(
+                                    (p) => p.tipoAcceso == 'Cuenta protegida',
+                                  )
+                                  .length,
+                              Icons.admin_panel_settings_outlined,
+                              AppColors.success,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          '${filtrados.length} de ${todos.length} cuentas registradas',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
                           '${todos.length} ${todos.length == 1 ? 'cuenta registrada' : 'cuentas registradas'}',
                           style: const TextStyle(
@@ -292,16 +363,40 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         else
                           for (final persona in filtrados)
                             Card(
+                              color: Colors.white,
+                              elevation: 0,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                                side: const BorderSide(
+                                  color: AppColors.divider,
+                                ),
+                              ),
                               child: ListTile(
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 8,
                                 ),
                                 leading: CircleAvatar(
-                                  backgroundColor: AppColors.primary
-                                      .withValues(alpha: 0.12),
-                                  child: const Icon(Icons.person_outline,
-                                      color: AppColors.primary),
+                                  radius: 23,
+                                  backgroundColor: persona.colorRol.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  child: Text(
+                                    persona.nombre.isEmpty
+                                        ? '?'
+                                        : (persona.nombre.substring(0, 1) +
+                                                (persona.apellidos.isEmpty
+                                                    ? ''
+                                                    : persona.apellidos
+                                                        .substring(0, 1)))
+                                            .toUpperCase(),
+                                    style: TextStyle(
+                                      color: persona.colorRol,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
                                 ),
                                 title: Text(
                                   persona.nombreCompleto,
@@ -328,30 +423,47 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                       alignment: Alignment.centerLeft,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
+                                          horizontal: 12,
+                                          vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.primary
-                                              .withValues(alpha: 0.10),
+                                          color: persona.colorRol
+                                              .withValues(alpha: 0.12),
                                           borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          persona.tipoAcceso,
-                                          style: const TextStyle(
-                                            color: AppColors.primaryDark,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: persona.colorRol
+                                                .withValues(alpha: 0.20),
                                           ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              persona.iconoRol,
+                                              size: 14,
+                                              color: persona.colorRol,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              persona.etiquetaRol,
+                                              style: TextStyle(
+                                                color: persona.colorRol,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 trailing: _esCuentaActual(persona) ||
-                                        persona.tipoAcceso == 'Cuenta protegida' ||
-                                        persona.tipoAcceso == 'Sin acceso definido'
+                                        persona.tipoAcceso ==
+                                            'Cuenta protegida' ||
+                                        persona.tipoAcceso ==
+                                            'Sin acceso definido'
                                     ? null
                                     : IconButton(
                                         tooltip: 'Opciones de acceso',
@@ -363,8 +475,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                             ? const SizedBox(
                                                 width: 20,
                                                 height: 20,
-                                                child: CircularProgressIndicator(
-                                                    strokeWidth: 2),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2),
                                               )
                                             : const Icon(Icons.more_vert),
                                       ),
@@ -406,10 +519,36 @@ class _Persona {
       nombre: (json['nombre'] as String? ?? '').trim(),
       apellidos: (json['apellidos'] as String? ?? '').trim(),
       correo: (json['correo'] as String? ?? '').trim(),
-      tipoAcceso: (json['tipo_acceso'] as String? ?? 'Sin acceso definido').trim(),
+      tipoAcceso:
+          (json['tipo_acceso'] as String? ?? 'Sin acceso definido').trim(),
       fechaRegistro:
           DateTime.tryParse(json['fecha_registro']?.toString() ?? ''),
     );
+  }
+  Color get colorRol {
+    return switch (tipoAcceso) {
+      'Personal' => const Color(0xFFC26400),
+      'Cuenta protegida' => const Color(0xFF15803D),
+      'Cliente' => const Color(0xFF2563EB),
+      _ => AppColors.textSecondary,
+    };
+  }
+
+  IconData get iconoRol {
+    return switch (tipoAcceso) {
+      'Personal' => Icons.badge_outlined,
+      'Cuenta protegida' => Icons.admin_panel_settings_outlined,
+      'Cliente' => Icons.person_outline,
+      _ => Icons.help_outline,
+    };
+  }
+
+  String get etiquetaRol {
+    return switch (tipoAcceso) {
+      'Personal' => 'Empleado',
+      'Cuenta protegida' => 'Administrador',
+      _ => tipoAcceso,
+    };
   }
 
   String get nombreCompleto {

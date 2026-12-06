@@ -11,7 +11,12 @@ import 'delivery_qr_scanner_screen.dart';
 /// Operación de pedidos para personal autorizado.
 /// No muestra roles ni UID. La autorización real se valida en Supabase.
 class StaffHomeScreen extends ConsumerStatefulWidget {
-  const StaffHomeScreen({super.key});
+  final bool esAdministrador;
+
+  const StaffHomeScreen({
+    super.key,
+    this.esAdministrador = false,
+  });
 
   @override
   ConsumerState<StaffHomeScreen> createState() => _StaffHomeScreenState();
@@ -497,9 +502,11 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                         size: 34,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Panel del empleado',
-                        style: TextStyle(
+                      Text(
+                        widget.esAdministrador
+                            ? 'Gestión de pedidos'
+                            : 'Panel del empleado',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
