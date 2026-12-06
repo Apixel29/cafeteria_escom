@@ -45,7 +45,14 @@ class AdminDashboardScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                gradient: const LinearGradient(
+                  colors: [
+                    AppColors.primaryDark,
+                    AppColors.primary,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Column(
@@ -54,14 +61,14 @@ class AdminDashboardScreen extends ConsumerWidget {
                   Icon(Icons.dashboard_customize_outlined,
                       size: 36, color: Colors.white),
                   SizedBox(height: 10),
-                  Text('Bienvenido a la gestión de la cafetería',
+                  Text('Panel del administrador',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
+                        fontSize: 24,
                         fontWeight: FontWeight.w700,
                       )),
                   SizedBox(height: 6),
-                  Text('Usuarios, catálogo, inventario y seguimiento de pedidos.',
+                  Text('Gestión de usuarios, productos, inventario y pedidos.',
                       style: TextStyle(color: Colors.white)),
                 ],
               ),
@@ -73,32 +80,42 @@ class AdminDashboardScreen extends ConsumerWidget {
             const Text('Usuarios, productos y pedidos conectados a Supabase.'),
             const SizedBox(height: 14),
             ..._sections.map((section) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(14),
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                    child: Icon(section.icon, color: AppColors.primary),
-                  ),
-                  title: Text(section.title,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(section.subtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => section.id == 'usuarios'
-                          ? const AdminUsersScreen()
-                          : section.id == 'productos'
-                              ? const AdminProductsScreen()
-                              : section.id == 'pedidos'
-                                  ? const StaffHomeScreen()
-                                  : _AdminSectionScreen(section: section),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                    color: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(
+                        color: AppColors.divider,
+                      ),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.all(14),
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.12),
+                        child: Icon(section.icon, color: AppColors.primary),
+                      ),
+                      title: Text(section.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(section.subtitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => section.id == 'usuarios'
+                              ? const AdminUsersScreen()
+                              : section.id == 'productos'
+                                  ? const AdminProductsScreen()
+                                  : section.id == 'pedidos'
+                                      ? const StaffHomeScreen(
+                                          esAdministrador: true)
+                                      : _AdminSectionScreen(section: section),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            )),
+                )),
           ],
         ),
       ),
