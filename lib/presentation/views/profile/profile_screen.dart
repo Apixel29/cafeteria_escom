@@ -119,15 +119,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       future: _profileFuture,
       builder: (context, snapshot) {
         final profile = snapshot.data;
-        final nombre = (profile?['nombre'] ?? meta['nombre'] ?? '')
-            .toString()
-            .trim();
-        final apellidos = (profile?['apellidos'] ?? meta['apellidos'] ?? '')
-            .toString()
-            .trim();
-        final fullName = [nombre, apellidos]
-            .where((part) => part.isNotEmpty)
-            .join(' ');
+        String obtenerTexto(dynamic valor) {
+          return (valor ?? '').toString().trim();
+        }
+
+        final nombre = obtenerTexto(
+          profile?['nombre'] ?? meta['nombre'] ?? meta['given_name'],
+        );
+
+        final apellidos = obtenerTexto(
+          profile?['apellidos'] ?? meta['apellidos'] ?? meta['family_name'],
+        );
+
+        final nombreGoogle = obtenerTexto(
+          meta['full_name'] ?? meta['name'],
+        );
+
+        final nombreDelPerfil =
+            [nombre, apellidos].where((parte) => parte.isNotEmpty).join(' ');
+
+        final fullName =
+            nombreGoogle.isNotEmpty && (nombre.isEmpty || apellidos.isEmpty)
+                ? nombreGoogle
+                : nombreDelPerfil;
         final avatarUrl = (profile?['avatar_url'] ?? meta['avatar_url'] ?? '')
             .toString()
             .trim();
@@ -159,7 +173,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Text(
                         fullName.isNotEmpty
                             ? fullName
-                            : snapshot.connectionState == ConnectionState.waiting
+                            : snapshot.connectionState ==
+                                    ConnectionState.waiting
                                 ? 'Cargando perfil...'
                                 : 'Completa tu perfil',
                         textAlign: TextAlign.center,
@@ -170,7 +185,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        actualEmail.isNotEmpty ? actualEmail : 'Correo no disponible',
+                        actualEmail.isNotEmpty
+                            ? actualEmail
+                            : 'Correo no disponible',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: AppColors.textSecondary),
                       ),
@@ -198,7 +215,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         leading: const Icon(Icons.calendar_today_outlined,
                             color: AppColors.primary),
                         title: const Text('Fecha de registro'),
-                        subtitle: Text(DateFormat('dd/MM/yyyy').format(createdAt)),
+                        subtitle:
+                            Text(DateFormat('dd/MM/yyyy').format(createdAt)),
                       ),
                       const Divider(height: 1),
                     ],
