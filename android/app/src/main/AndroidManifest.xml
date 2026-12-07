@@ -50,6 +50,15 @@
         android:scheme="com.escom.cafeteriaescom"
         android:host="google-callback" />
 </intent-filter>
+<!-- Enlace para aceptar invitaciones -->
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data
+        android:scheme="com.escom.cafeteriaescom"
+        android:host="invite-callback" />
+</intent-filter>
         </activity>
         <meta-data
             android:name="flutterEmbedding"
