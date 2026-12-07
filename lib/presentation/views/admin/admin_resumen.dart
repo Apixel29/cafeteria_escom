@@ -96,7 +96,7 @@ class AdminResumen extends StatelessWidget {
           children: [
             for (final (index, item) in indicadores.indexed)
               Card(
-                color: Colors.white,
+                color: AppColors.surfaceOf(context),
                 margin: EdgeInsets.zero,
                 elevation: 0,
                 clipBehavior: Clip.antiAlias,
@@ -105,7 +105,7 @@ class AdminResumen extends StatelessWidget {
                   side: BorderSide(
                     color: indicadorSeleccionado == index
                         ? item.$4
-                        : AppColors.divider,
+                        : AppColors.dividerOf(context),
                     width: indicadorSeleccionado == index ? 2 : 1,
                   ),
                 ),

@@ -91,8 +91,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               ),
               if (persona.tipoAcceso == 'Cliente')
                 ListTile(
-                  leading: const Icon(Icons.verified_user_outlined,
-                      color: AppColors.primary),
+                  leading: Icon(Icons.verified_user_outlined,
+                      color: AppColors.primaryOf(ctx)),
                   title: const Text('Habilitar acceso de personal'),
                   subtitle: const Text('Permitir tareas de la cafetería'),
                   onTap: () => Navigator.of(ctx).pop(true),
@@ -228,8 +228,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.lock_outline,
-                                color: AppColors.primary, size: 46),
+                            Icon(Icons.lock_outline,
+                                color: AppColors.primaryOf(context), size: 46),
                             const SizedBox(height: 14),
                             const Text(
                               'No pudimos consultar las cuentas.',
@@ -292,7 +292,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               'Total de usuarios',
                               todos.length,
                               Icons.groups_outlined,
-                              AppColors.primary,
+                              AppColors.primaryOf(context),
                             ),
                             (
                               'Clientes',
@@ -302,7 +302,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   )
                                   .length,
                               Icons.person_outline,
-                              AppColors.info,
+                              AppColors.infoOf(context),
                             ),
                             (
                               'Trabajadores',
@@ -312,7 +312,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   )
                                   .length,
                               Icons.badge_outlined,
-                              AppColors.warning,
+                              AppColors.warningOf(context),
                             ),
                             (
                               'Administrador',
@@ -322,24 +322,24 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                   )
                                   .length,
                               Icons.admin_panel_settings_outlined,
-                              AppColors.success,
+                              AppColors.successOf(context),
                             ),
                           ],
                         ),
                         const SizedBox(height: 20),
                         Text(
                           '${filtrados.length} de ${todos.length} cuentas registradas',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           '${todos.length} ${todos.length == 1 ? 'cuenta registrada' : 'cuentas registradas'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -348,8 +348,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 60),
                             child: Column(
                               children: [
-                                const Icon(Icons.person_search_outlined,
-                                    color: AppColors.primary, size: 48),
+                                Icon(Icons.person_search_outlined,
+                                    color: AppColors.primaryOf(context),
+                                    size: 48),
                                 const SizedBox(height: 12),
                                 Text(
                                   todos.isEmpty
@@ -363,13 +364,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         else
                           for (final persona in filtrados)
                             Card(
-                              color: Colors.white,
+                              color: AppColors.surfaceOf(context),
                               elevation: 0,
                               margin: const EdgeInsets.only(bottom: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
-                                side: const BorderSide(
-                                  color: AppColors.divider,
+                                side: BorderSide(
+                                  color: AppColors.dividerOf(context),
                                 ),
                               ),
                               child: ListTile(
@@ -379,8 +380,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                 ),
                                 leading: CircleAvatar(
                                   radius: 23,
-                                  backgroundColor: persona.colorRol.withValues(
-                                    alpha: 0.12,
+                                  backgroundColor:
+                                      persona.colorRolOf(context).withValues(
+                                    alpha: 0.14,
                                   ),
                                   child: Text(
                                     persona.nombre.isEmpty
@@ -392,7 +394,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                                         .substring(0, 1)))
                                             .toUpperCase(),
                                     style: TextStyle(
-                                      color: persona.colorRol,
+                                      color: persona.colorRolOf(context),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
                                     ),
@@ -412,9 +414,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                       const SizedBox(height: 3),
                                       Text(
                                         'Registro: ${DateFormat('dd/MM/yyyy').format(persona.fechaRegistro!.toLocal())}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: AppColors.textSecondary,
+                                          color: AppColors.textSecondaryOf(
+                                              context),
                                         ),
                                       ),
                                     ],
@@ -427,13 +430,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                           vertical: 6,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: persona.colorRol
-                                              .withValues(alpha: 0.12),
+                                          color: persona
+                                              .colorRolOf(context)
+                                              .withValues(alpha: 0.14),
                                           borderRadius:
                                               BorderRadius.circular(20),
                                           border: Border.all(
-                                            color: persona.colorRol
-                                                .withValues(alpha: 0.20),
+                                            color: persona
+                                                .colorRolOf(context)
+                                                .withValues(alpha: 0.28),
                                           ),
                                         ),
                                         child: Row(
@@ -442,13 +447,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                                             Icon(
                                               persona.iconoRol,
                                               size: 14,
-                                              color: persona.colorRol,
+                                              color:
+                                                  persona.colorRolOf(context),
                                             ),
                                             const SizedBox(width: 5),
                                             Text(
                                               persona.etiquetaRol,
                                               style: TextStyle(
-                                                color: persona.colorRol,
+                                                color:
+                                                    persona.colorRolOf(context),
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -525,12 +532,12 @@ class _Persona {
           DateTime.tryParse(json['fecha_registro']?.toString() ?? ''),
     );
   }
-  Color get colorRol {
+  Color colorRolOf(BuildContext context) {
     return switch (tipoAcceso) {
-      'Personal' => const Color(0xFFC26400),
-      'Cuenta protegida' => const Color(0xFF15803D),
-      'Cliente' => const Color(0xFF2563EB),
-      _ => AppColors.textSecondary,
+      'Personal' => AppColors.warningOf(context),
+      'Cuenta protegida' => AppColors.successOf(context),
+      'Cliente' => AppColors.infoOf(context),
+      _ => AppColors.textSecondaryOf(context),
     };
   }
 

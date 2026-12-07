@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/salon_validator.dart';
 import '../../viewmodels/cart_viewmodel.dart';
 
 /// Carrito de cliente y confirmacion de pedido real en Supabase.
@@ -19,6 +21,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   final _salonController = TextEditingController();
   String _tipoEntrega = 'pickup';
   bool _guardando = false;
+  bool _intentoConfirmar = false;
 
   @override
   void dispose() {
@@ -30,12 +33,21 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (_guardando) return;
     final carrito = ref.read(cartViewModelProvider);
     if (carrito.estaVacio) return;
-    final salon = _salonController.text.trim();
-    if (_tipoEntrega == 'salon' && (salon.length < 2 || salon.length > 80)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Escribe un salón válido (2 a 80 caracteres).')),
-      );
-      return;
+    final salon = SalonValidator.normalizar(_salonController.text);
+    if (_tipoEntrega == 'salon') {
+      final errorSalon = SalonValidator.validar(salon);
+      if (errorSalon != null) {
+        setState(() {
+          _intentoConfirmar = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorSalon),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
     }
     if (Supabase.instance.client.auth.currentSession == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -57,7 +69,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       if (!mounted) return;
       ref.read(cartViewModelProvider.notifier).limpiar();
       _salonController.clear();
-      setState(() { _tipoEntrega = 'pickup'; });
+      setState(() {
+        _tipoEntrega = 'pickup';
+        _intentoConfirmar = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('¡Pedido registrado! Consulta su estado en Mis pedidos.'),
@@ -83,18 +98,19 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final carrito = ref.watch(cartViewModelProvider);
+    final primary = AppColors.primaryOf(context);
     if (carrito.estaVacio) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(30),
+          padding: const EdgeInsets.all(30),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.shopping_bag_outlined, size: 64, color: AppColors.primary),
-              SizedBox(height: 14),
-              Text('Tu carrito está vacío', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              SizedBox(height: 8),
-              Text('Elige alimentos en el menú para comenzar.', textAlign: TextAlign.center),
+              Icon(Icons.shopping_bag_outlined, size: 64, color: primary),
+              const SizedBox(height: 14),
+              const Text('Tu carrito está vacío', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(height: 8),
+              const Text('Elige alimentos en el menú para comenzar.', textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -112,9 +128,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  const CircleAvatar(
-                    backgroundColor: AppColors.surfaceVariant,
-                    child: Icon(Icons.restaurant_menu, color: AppColors.primary),
+                  CircleAvatar(
+                    backgroundColor: AppColors.surfaceVariantOf(context),
+                    child: Icon(Icons.restaurant_menu, color: primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: Column(
@@ -122,7 +138,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     children: [
                       Text(item.producto.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text('\$${item.subtotal.toStringAsFixed(2)} MXN',
-                          style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                          style: TextStyle(color: primary, fontWeight: FontWeight.w600)),
                     ],
                   )),
                   IconButton(
@@ -138,7 +154,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                         ? null
                         : () => ref.read(cartViewModelProvider.notifier)
                             .cambiarCantidad(item.producto.id, item.cantidad + 1),
-                    icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                    icon: Icon(Icons.add_circle_outline, color: primary),
                   ),
                 ],
               ),
@@ -150,7 +166,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           enabled: !_guardando,
           leading: Icon(_tipoEntrega == 'pickup'
               ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: AppColors.primary),
+              color: primary),
           title: const Text('Recoger en cafetería'),
           subtitle: const Text('Pickup: pasa a recogerlo cuando esté listo.'),
           onTap: _guardando ? null : () => setState(() { _tipoEntrega = 'pickup'; }),
@@ -159,34 +175,77 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           enabled: !_guardando,
           leading: Icon(_tipoEntrega == 'salon'
               ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: AppColors.primary),
+              color: primary),
           title: const Text('Entrega al salón'),
           subtitle: const Text('Indica el salón para recibir tu pedido.'),
           onTap: _guardando ? null : () => setState(() { _tipoEntrega = 'salon'; }),
         ),
         if (_tipoEntrega == 'salon')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-            child: TextField(
-              controller: _salonController,
-              enabled: !_guardando,
-              maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Salón de entrega',
-                hintText: 'Por ejemplo: laboratorio 2101',
-                prefixIcon: Icon(Icons.meeting_room_outlined),
-              ),
-            ),
+          Builder(
+            builder: (context) {
+              final textoSalon = _salonController.text.trim();
+              final errorSalon = (_intentoConfirmar || textoSalon.isNotEmpty)
+                  ? SalonValidator.validar(textoSalon)
+                  : null;
+              final descripcionSalon = SalonValidator.describir(textoSalon);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _salonController,
+                      enabled: !_guardando,
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Salón de entrega (4 dígitos)',
+                        hintText: 'Ej. 2105',
+                        helperText: descripcionSalon == null
+                            ? 'Edificios 1000-4000 · Pisos 000-200 · Salones 01-13'
+                            : null,
+                        errorText: errorSalon,
+                        errorMaxLines: 2,
+                        prefixIcon: const Icon(Icons.meeting_room_outlined),
+                        suffixIcon: descripcionSalon != null
+                            ? Icon(
+                                Icons.check_circle,
+                                color: AppColors.successOf(context),
+                              )
+                            : null,
+                      ),
+                    ),
+                    if (descripcionSalon != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, top: 2),
+                        child: Text(
+                          descripcionSalon,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.successOf(context),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         const Divider(height: 30),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           const Text('Total estimado', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           Text('\$${carrito.totalEstimado.toStringAsFixed(2)} MXN',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: AppColors.primary)),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: primary)),
         ]),
         const SizedBox(height: 6),
-        const Text('Supabase confirma los precios y las existencias al registrar el pedido.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text('Supabase confirma los precios y las existencias al registrar el pedido.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context))),
         const SizedBox(height: 18),
         ElevatedButton.icon(
           onPressed: _guardando ? null : _crearPedido,

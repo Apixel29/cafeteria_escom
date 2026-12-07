@@ -8,7 +8,7 @@ import '../../viewmodels/auth_viewmodel.dart';
 /// Pantalla de recuperación de contraseña conectada con [AuthViewModel].
 ///
 /// Permite ingresar un correo registrado para despachar el enlace
-/// de restablecimiento vía Firebase Auth (RF1).
+/// de restablecimiento vía Supabase Auth (RF1).
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -84,24 +84,24 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          const Icon(
+          Icon(
             Icons.lock_reset_rounded,
             size: 64,
-            color: AppColors.primary,
+            color: AppColors.primaryOf(context),
           ),
           const SizedBox(height: 16),
           Text(
             AppStrings.recoverPassword,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textPrimaryOf(context),
                 ),
           ),
           const SizedBox(height: 8),
           Text(
             'Ingresa tu correo electrónico registrado y te enviaremos las instrucciones para restablecer tu contraseña.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: AppColors.textSecondaryOf(context),
                 ),
           ),
           const SizedBox(height: 32),
@@ -154,17 +154,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Column(
       children: [
         const SizedBox(height: 40),
-        const Icon(
+        Icon(
           Icons.mark_email_read_rounded,
           size: 80,
-          color: AppColors.secondary,
+          color: AppColors.primaryOf(context),
         ),
         const SizedBox(height: 24),
         Text(
           'Correo enviado',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+                color: AppColors.textPrimaryOf(context),
               ),
         ),
         const SizedBox(height: 12),
@@ -172,7 +172,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           'Hemos enviado un enlace de recuperación a ${_emailController.text}. Revisa tu bandeja de entrada o spam.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.textSecondaryOf(context),
               ),
         ),
         const SizedBox(height: 32),

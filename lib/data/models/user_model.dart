@@ -1,10 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../domain/entities/user_entity.dart';
 
 /// Modelo de datos para la entidad [UserEntity].
 ///
-/// Encapsula la serialización JSON / Map para persistencia en SQLite
-/// y Cloud Firestore, así como el mapeo directo desde [User] de Firebase Auth.
+/// Encapsula la serialización JSON / Map para persistencia local y remota.
 class UserModel extends UserEntity {
   const UserModel({
     required super.uid,
@@ -16,7 +14,7 @@ class UserModel extends UserEntity {
     required super.creadoEn,
   });
 
-  /// Factory constructor para crear [UserModel] desde un mapa JSON / Firestore.
+  /// Factory constructor para crear [UserModel] desde un mapa JSON.
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       uid: json['uid'] as String? ?? '',
@@ -32,20 +30,6 @@ class UserModel extends UserEntity {
                   json['creadoEn'] as int? ?? DateTime.now().millisecondsSinceEpoch,
                 ))
           : DateTime.now(),
-    );
-  }
-
-  /// Factory constructor para crear [UserModel] a partir de un [User] de Firebase Auth.
-  factory UserModel.fromFirebaseUser(User user, {String rol = 'user'}) {
-    return UserModel(
-      uid: user.uid,
-      nombre: user.displayName?.isNotEmpty == true
-          ? user.displayName!
-          : (user.email?.split('@').first ?? 'Estudiante ESCOM'),
-      email: user.email ?? '',
-      avatarUrl: user.photoURL ?? '',
-      rol: rol,
-      creadoEn: user.metadata.creationTime ?? DateTime.now(),
     );
   }
 

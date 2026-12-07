@@ -190,25 +190,25 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         'pendiente',
         'Pendientes',
         Icons.schedule,
-        AppColors.warning,
+        AppColors.warningOf(context),
       ),
       (
         'listo',
         'Listos',
         Icons.inventory_2_outlined,
-        AppColors.info,
+        AppColors.infoOf(context),
       ),
       (
         'completado',
         'Entregados',
         Icons.check_circle_outline,
-        AppColors.success,
+        AppColors.successOf(context),
       ),
       (
         'cancelado',
         'Cancelados',
         Icons.cancel_outlined,
-        AppColors.error,
+        AppColors.errorOf(context),
       ),
     ];
 
@@ -222,12 +222,15 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       children: [
         for (final item in estados)
           Card(
+            color: AppColors.surfaceOf(context),
             margin: EdgeInsets.zero,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: _filtro == item.$1 ? item.$4 : AppColors.divider,
+                color: _filtro == item.$1
+                    ? item.$4
+                    : AppColors.dividerOf(context),
                 width: _filtro == item.$1 ? 2 : 1,
               ),
             ),
@@ -294,19 +297,19 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     Color colorEstado;
     switch (estado) {
       case 'pendiente':
-        colorEstado = AppColors.warning;
+        colorEstado = AppColors.warningOf(context);
         break;
       case 'listo':
-        colorEstado = AppColors.info;
+        colorEstado = AppColors.infoOf(context);
         break;
       case 'completado':
-        colorEstado = AppColors.success;
+        colorEstado = AppColors.successOf(context);
         break;
       case 'cancelado':
-        colorEstado = AppColors.error;
+        colorEstado = AppColors.errorOf(context);
         break;
       default:
-        colorEstado = AppColors.textSecondary;
+        colorEstado = AppColors.textSecondaryOf(context);
         break;
     }
 
@@ -318,10 +321,10 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
           children: [
             Text(
               'Pedido #$folio',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                color: AppColors.primaryOf(context),
               ),
             ),
             const SizedBox(height: 10),
@@ -338,7 +341,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: colorEstado.withValues(alpha: 0.12),
+                    color: colorEstado.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
@@ -359,8 +362,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
             ],
             const SizedBox(height: 6),
             Text(_fecha(p['created_at']),
-                style: const TextStyle(
-                    fontSize: 12, color: AppColors.textSecondary)),
+                style: TextStyle(
+                    fontSize: 12, color: AppColors.textSecondaryOf(context))),
             const Divider(height: 20),
             for (final detalle in detalles)
               if (detalle is Map)
@@ -372,13 +375,14 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 ),
             const SizedBox(height: 6),
             Text('Total: \$${total.toStringAsFixed(2)} MXN',
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold, color: AppColors.primary)),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryOf(context))),
             if (estado == 'cancelado' &&
                 (p['motivo_cancelacion']?.toString().isNotEmpty ?? false)) ...[
               const SizedBox(height: 10),
               Text('Motivo: ${p['motivo_cancelacion']}',
-                  style: const TextStyle(color: AppColors.textSecondary)),
+                  style: TextStyle(color: AppColors.textSecondaryOf(context))),
             ],
             if (estado == 'pendiente' || estado == 'listo') ...[
               const SizedBox(height: 12),
@@ -400,11 +404,12 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 ],
               ),
               if (estado == 'listo')
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text('Entrega pendiente de confirmación con QR.',
                       style: TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary)),
+                          fontSize: 12,
+                          color: AppColors.textSecondaryOf(context))),
                 ),
             ],
           ],
@@ -420,11 +425,6 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         title: const Text('Pedidos y entregas'),
         actions: [
           IconButton(
-            tooltip: 'Escanear QR de entrega',
-            onPressed: _abrirEscaner,
-            icon: const Icon(Icons.qr_code_scanner_outlined),
-          ),
-          IconButton(
             tooltip: 'Actualizar pedidos',
             onPressed: _actualizarLista,
             icon: const Icon(Icons.refresh),
@@ -435,6 +435,16 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
             icon: const Icon(Icons.logout_outlined),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Escanear QR de entrega',
+        onPressed: _abrirEscaner,
+        backgroundColor: AppColors.isDark(context)
+            ? AppColors.primaryContainerDark
+            : AppColors.primary,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.qr_code_scanner),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _pedidosFuture,
@@ -450,8 +460,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_outline,
-                        size: 54, color: AppColors.primary),
+                    Icon(Icons.lock_outline,
+                        size: 54, color: AppColors.primaryOf(context)),
                     const SizedBox(height: 12),
                     const Text('No pudimos consultar los pedidos.',
                         style: TextStyle(fontWeight: FontWeight.bold)),
@@ -477,7 +487,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
           return RefreshIndicator(
             onRefresh: _actualizarLista,
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: [
                 Container(
                   width: double.infinity,
@@ -541,29 +551,6 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 _resumenPedidos(pedidos),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    onPressed: _abrirEscaner,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text(
-                      'Escanear QR de entrega',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
                 const SizedBox(height: 20),
                 const Text(
                   'Gestión de pedidos',
@@ -589,13 +576,16 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                           child: ChoiceChip(
                             label: Text(item.$2),
                             selected: _filtro == item.$1,
-                            selectedColor: AppColors.primary,
-                            backgroundColor: AppColors.surfaceVariant,
+                            selectedColor: AppColors.isDark(context)
+                                ? AppColors.primaryContainerDark
+                                : AppColors.primary,
+                            backgroundColor:
+                                AppColors.surfaceVariantOf(context),
                             checkmarkColor: Colors.white,
                             labelStyle: TextStyle(
                               color: _filtro == item.$1
                                   ? Colors.white
-                                  : AppColors.textPrimary,
+                                  : AppColors.textPrimaryOf(context),
                               fontWeight: FontWeight.w600,
                             ),
                             onSelected: (_) => setState(() {
@@ -627,13 +617,15 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                       ChoiceChip(
                         label: Text(item.$2),
                         selected: _tipoEntrega == item.$1,
-                        selectedColor: AppColors.primary,
-                        backgroundColor: AppColors.surfaceVariant,
+                        selectedColor: AppColors.isDark(context)
+                            ? AppColors.primaryContainerDark
+                            : AppColors.primary,
+                        backgroundColor: AppColors.surfaceVariantOf(context),
                         checkmarkColor: Colors.white,
                         labelStyle: TextStyle(
                           color: _tipoEntrega == item.$1
                               ? Colors.white
-                              : AppColors.textPrimary,
+                              : AppColors.textPrimaryOf(context),
                           fontWeight: FontWeight.w600,
                         ),
                         onSelected: (_) {

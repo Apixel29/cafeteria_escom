@@ -8,7 +8,7 @@ import '../../viewmodels/auth_viewmodel.dart';
 
 /// Pantalla de registro de nuevo usuario conectada reactivamente con [AuthViewModel].
 ///
-/// Valida datos en tiempo real y registra la cuenta en Firebase Auth + Firestore (RF1).
+/// Valida datos en tiempo real y registra la cuenta en Supabase Auth (RF1).
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -113,13 +113,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   'Crea tu cuenta',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: AppColors.primaryOf(context),
                       ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   AppStrings.appTagline,
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: AppColors.textSecondaryOf(context)),
                 ),
                 const SizedBox(height: 32),
 

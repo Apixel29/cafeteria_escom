@@ -77,9 +77,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.qr_code_2,
-                  color: AppColors.primary,
+                  color: AppColors.primaryOf(ctx),
                   size: 34,
                 ),
                 const SizedBox(height: 8),
@@ -95,7 +95,10 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                 ),
                 const SizedBox(height: 16),
                 Container(
-                  color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   padding: const EdgeInsets.all(10),
                   child: SizedBox(
                     width: ladoQr,
@@ -105,6 +108,14 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                       version: QrVersions.auto,
                       size: ladoQr,
                       backgroundColor: Colors.white,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: Colors.black,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: Colors.black,
+                      ),
                       errorStateBuilder: (context, error) => const Center(
                         child: Text(
                           'No se pudo dibujar el QR. Intenta de nuevo.',
@@ -115,12 +126,12 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Este código dejará de servir después de confirmar la entrega.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppColors.textSecondaryOf(ctx),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -151,16 +162,16 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     }
   }
 
-  Color _colorEstado(String estado) {
+  Color _colorEstado(BuildContext context, String estado) {
     switch (estado) {
       case 'completado':
-        return AppColors.success;
+        return AppColors.successOf(context);
       case 'cancelado':
-        return AppColors.error;
+        return AppColors.errorOf(context);
       case 'listo':
-        return AppColors.primary;
+        return AppColors.primaryOf(context);
       default:
-        return AppColors.warning;
+        return AppColors.warningOf(context);
     }
   }
 
@@ -177,8 +188,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
               child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.wifi_off_outlined,
-                  size: 54, color: AppColors.primary),
+              Icon(Icons.wifi_off_outlined,
+                  size: 54, color: AppColors.primaryOf(context)),
               const SizedBox(height: 12),
               const Text('No pudimos consultar tus pedidos.',
                   textAlign: TextAlign.center),
@@ -195,17 +206,17 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             onRefresh: _refrescar,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 140),
+              children: [
+                const SizedBox(height: 140),
                 Icon(Icons.receipt_long_outlined,
-                    size: 66, color: AppColors.primary),
-                SizedBox(height: 14),
-                Center(
+                    size: 66, color: AppColors.primaryOf(context)),
+                const SizedBox(height: 14),
+                const Center(
                     child: Text('Todavía no tienes pedidos',
                         style: TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 17))),
-                SizedBox(height: 8),
-                Center(
+                const SizedBox(height: 8),
+                const Center(
                     child:
                         Text('Agrega algo al carrito y confirma tu pedido.')),
               ],
@@ -247,15 +258,15 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           )),
                           Container(
                             decoration: BoxDecoration(
-                              color:
-                                  _colorEstado(estado).withValues(alpha: 0.12),
+                              color: _colorEstado(context, estado)
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 9, vertical: 5),
                             child: Text(_nombreEstado(estado),
                                 style: TextStyle(
-                                    color: _colorEstado(estado),
+                                    color: _colorEstado(context, estado),
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold)),
                           ),
@@ -269,9 +280,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           Text(
                               DateFormat('dd/MM/yyyy HH:mm')
                                   .format(fecha.toLocal()),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary)),
+                                  color: AppColors.textSecondaryOf(context))),
                         ],
                         const Divider(height: 20),
                         for (final detalle in items)
@@ -282,9 +293,9 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                           ),
                         const SizedBox(height: 6),
                         Text('Total: \$${total.toStringAsFixed(2)} MXN',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary)),
+                                color: AppColors.primaryOf(context))),
                         if (estado == 'listo' &&
                             (p['codigo_qr']?.toString().isNotEmpty ??
                                 false)) ...[

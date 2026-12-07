@@ -8,7 +8,7 @@ import '../../viewmodels/auth_viewmodel.dart';
 /// Pantalla para la edición de perfil del estudiante/usuario (RF1).
 ///
 /// Permite actualizar el nombre para mostrar y seleccionar o cambiar
-/// el avatar de usuario con persistencia en Firestore y SecureStorage.
+/// el avatar de usuario con persistencia en Supabase y SecureStorage.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -117,24 +117,28 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         height: 100,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.primary, width: 3),
-                          color: AppColors.primary.withValues(alpha: 0.1),
+                          border: Border.all(
+                            color: AppColors.primaryOf(context),
+                            width: 3,
+                          ),
+                          color: AppColors.primaryOf(context)
+                              .withValues(alpha: 0.14),
                         ),
                         child: ClipOval(
                           child: _selectedAvatar.isNotEmpty
                               ? Image.network(
                                   _selectedAvatar,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(
+                                  errorBuilder: (_, __, ___) => Icon(
                                     Icons.person,
                                     size: 54,
-                                    color: AppColors.primary,
+                                    color: AppColors.primaryOf(context),
                                   ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.person,
                                   size: 54,
-                                  color: AppColors.primary,
+                                  color: AppColors.primaryOf(context),
                                 ),
                         ),
                       ),
@@ -160,7 +164,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   'Elige un avatar institucional:',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppColors.textPrimaryOf(context),
                       ),
                 ),
                 const SizedBox(height: 12),
@@ -186,7 +190,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: isSelected ? AppColors.primary : Colors.grey.shade300,
+                              color: isSelected
+                                  ? AppColors.primaryOf(context)
+                                  : AppColors.dividerOf(context),
                               width: isSelected ? 3 : 1,
                             ),
                           ),

@@ -49,6 +49,29 @@ void main() {
       final noDisponible = tProducto.copyWith(disponible: false);
       expect(noDisponible.puedeAgregarseAlCarrito, false);
     });
+
+    test('diasDisponibles se serializa correctamente y filtra por dia de semana', () {
+      final especialMiercoles = tProducto.copyWith(
+        diasDisponibles: const [DateTime.wednesday],
+      );
+
+      final desdeJson = ProductoModel.fromJson(especialMiercoles.toJson());
+      expect(desdeJson.diasDisponibles, [DateTime.wednesday]);
+
+      final desdeSqlite = ProductoModel.fromSqlite(especialMiercoles.toSqlite());
+      expect(desdeSqlite.diasDisponibles, [DateTime.wednesday]);
+
+      expect(especialMiercoles.estaDisponibleEnDia(DateTime.wednesday), true);
+      expect(especialMiercoles.estaDisponibleEnDia(DateTime.monday), false);
+      expect(especialMiercoles.estaDisponibleEnDia(DateTime.sunday), false);
+
+      expect(tProducto.estaDisponibleEnDia(DateTime.monday), true);
+      expect(tProducto.estaDisponibleEnDia(DateTime.sunday), true);
+
+      expect(ProductoEntity.formatearDias(tProducto.diasDisponibles), 'Todos los días (L-V)');
+      expect(ProductoEntity.formatearDias(const [DateTime.wednesday]), 'Solo Mié');
+      expect(ProductoEntity.formatearDias(const [DateTime.monday, DateTime.thursday]), 'Lun, Jue');
+    });
   });
 
   group('CategoriaModel Tests', () {

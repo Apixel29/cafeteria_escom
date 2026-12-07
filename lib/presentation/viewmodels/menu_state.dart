@@ -19,9 +19,17 @@ class MenuState extends Equatable {
     this.errorMessage,
   });
 
-  /// Lista de productos tras aplicar filtro de categoría y consulta de texto
-  List<ProductoEntity> get productosFiltrados {
+  /// Lista de productos tras aplicar filtro del día actual, categoría y búsqueda.
+  List<ProductoEntity> get productosFiltrados =>
+      productosFiltradosParaDia(DateTime.now().weekday);
+
+  /// Filtra productos para un día específico ISO (1=Lun..7=Dom).
+  List<ProductoEntity> productosFiltradosParaDia(int weekday) {
     return productos.where((prod) {
+      if (!prod.estaDisponibleEnDia(weekday)) {
+        return false;
+      }
+
       final matchesCategory = selectedCategoriaId == 'todos' ||
           prod.categoriaId == selectedCategoriaId;
 

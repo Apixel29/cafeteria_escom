@@ -39,10 +39,10 @@ extension EstadoPedidoExtension on EstadoPedido {
     }
   }
 
-  /// Valor string para almacenar en Firestore.
+  /// Valor string para persistencia remota.
   String get value => name;
 
-  /// Construir desde string de Firestore.
+  /// Construir desde string de base de datos.
   static EstadoPedido fromString(String value) {
     return EstadoPedido.values.firstWhere(
       (e) => e.name == value,
