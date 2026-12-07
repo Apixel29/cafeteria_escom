@@ -1323,6 +1323,11 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         actions: [
           const NotificationBell(),
           IconButton(
+            tooltip: 'Mi perfil',
+            onPressed: () => context.push('/profile'),
+            icon: const Icon(Icons.person_outline),
+          ),
+          IconButton(
             tooltip: 'Actualizar pedidos',
             onPressed: _actualizarLista,
             icon: const Icon(Icons.refresh),

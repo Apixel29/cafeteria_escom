@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../domain/entities/producto_entity.dart';
+import '../../widgets/photo_selector.dart';
 
 /// Catalogo real de Supabase. Las escrituras estan protegidas por RLS.
 /// No expone identificadores ni informacion de roles en pantalla.
@@ -85,9 +86,13 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
         producto: actual,
       ),
     );
-    if (payload == null) return;
+    if (payload == null || !mounted) return;
 
     try {
+      final foto = payload.remove('_foto_local') as SelectedPhoto?;
+      if (foto != null) {
+        payload['imagen_url'] = await foto.upload('fotos-productos');
+      }
       if (actual == null) {
         await _supabase.from('productos').insert(payload);
       } else {
@@ -970,6 +975,7 @@ class _FormularioProductoState extends State<_FormularioProducto> {
   late final TextEditingController _precio;
   late final TextEditingController _stock;
   late final TextEditingController _imagen;
+  SelectedPhoto? _foto;
   String? _categoriaId;
   bool _disponible = true;
   late Set<int> _diasSeleccionados;
@@ -1030,6 +1036,7 @@ class _FormularioProductoState extends State<_FormularioProducto> {
       'precio': precio,
       'stock': stock,
       'imagen_url': _imagen.text.trim(),
+      if (_foto != null) '_foto_local': _foto,
       'categoria_id': _categoriaId,
       'disponible': disponibleFinal,
       'dias_disponibles': diasOrdenados,
@@ -1131,8 +1138,18 @@ class _FormularioProductoState extends State<_FormularioProducto> {
                 decoration: _campo('Descripción (opcional)', Icons.notes),
               ),
               const SizedBox(height: 12),
+              PhotoSelector(
+                photo: _foto,
+                url: _imagen.text.trim(),
+                onChanged: (foto) => setState(() {
+                  _foto = foto;
+                  _imagen.clear();
+                }),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: _imagen,
+                onChanged: (_) => setState(() => _foto = null),
                 keyboardType: TextInputType.url,
                 decoration:
                     _campo('URL de imagen (opcional)', Icons.image_outlined),

@@ -9,7 +9,8 @@ import '../../presentation/views/auth/forgot_password_screen.dart';
 import '../../presentation/views/auth/reset_password_screen.dart';
 import '../../presentation/views/auth/email_confirmed_screen.dart';
 import '../../presentation/views/home/access_home_screen.dart';
-import '../../presentation/views/profile/edit_profile_screen.dart';
+import '../../presentation/views/profile/personal_profile_editor.dart';
+import '../../presentation/views/profile/profile_screen.dart';
 import '../../presentation/views/auth/accept_invitation_screen.dart';
 
 class AppRoutes {
@@ -100,8 +101,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.profile,
+        redirect: (context, state) =>
+            Supabase.instance.client.auth.currentUser == null
+                ? AppRoutes.login
+                : null,
+        builder: (context, state) => Scaffold(
+            appBar: AppBar(title: const Text('Mi perfil')),
+            body: const ProfileScreen()),
+      ),
+      GoRoute(
         path: AppRoutes.editProfile,
-        builder: (context, state) => const EditProfileScreen(),
+        redirect: (context, state) =>
+            Supabase.instance.client.auth.currentUser == null
+                ? AppRoutes.login
+                : null,
+        builder: (context, state) => const PersonalProfileEditor(),
       ),
       GoRoute(
         path: AppRoutes.acceptInvitation,
