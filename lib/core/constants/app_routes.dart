@@ -10,6 +10,7 @@ import '../../presentation/views/auth/reset_password_screen.dart';
 import '../../presentation/views/auth/email_confirmed_screen.dart';
 import '../../presentation/views/home/access_home_screen.dart';
 import '../../presentation/views/profile/edit_profile_screen.dart';
+import '../../presentation/views/auth/accept_invitation_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -20,6 +21,8 @@ class AppRoutes {
   static const String emailConfirmed = '/email-confirmed';
   static const String forgotPassword = '/forgot-password';
   static const String resetPassword = '/reset-password';
+  static const String activateAccount = '/activate-account';
+  static const String acceptInvitation = '/accept-invitation';
   static const String home = '/home';
   static const String menu = '/menu';
   static const String categoryDetail = '/menu/:categoriaId';
@@ -79,8 +82,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
+        path: AppRoutes.activateAccount,
+        redirect: (context, state) {
+          final usuarioId = state.extra;
+          final sesion = Supabase.instance.client.auth.currentSession;
+
+          if (usuarioId is! String ||
+              sesion == null ||
+              sesion.user.id != usuarioId) {
+            return AppRoutes.login;
+          }
+
+          return null;
+        },
+        builder: (context, state) => ResetPasswordScreen(
+          usuarioInvitadoId: state.extra as String,
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.editProfile,
         builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.acceptInvitation,
+        builder: (context, state) => const AcceptInvitationScreen(),
       ),
       GoRoute(
         path: AppRoutes.home,

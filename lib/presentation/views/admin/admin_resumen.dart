@@ -10,6 +10,7 @@ class AdminResumen extends StatelessWidget {
   final List<(String, int, IconData, Color)> indicadores;
   final int? indicadorSeleccionado;
   final ValueChanged<int>? onIndicadorSeleccionado;
+  final bool compacto;
 
   const AdminResumen({
     super.key,
@@ -20,10 +21,114 @@ class AdminResumen extends StatelessWidget {
     required this.indicadores,
     this.indicadorSeleccionado,
     this.onIndicadorSeleccionado,
+    this.compacto = false,
   });
+
+  Widget _buildCompacto(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Resumen general',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final escala = MediaQuery.textScalerOf(context).scale(1);
+
+            final columnas =
+                constraints.maxWidth >= 320 && escala <= 1.2 ? 4 : 2;
+
+            return GridView.count(
+              crossAxisCount: columnas,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              mainAxisExtent: escala > 1.2 ? 100 * escala : 78,
+              children: [
+                for (final (index, item) in indicadores.indexed)
+                  Card(
+                    color: AppColors.surfaceOf(context),
+                    surfaceTintColor: Colors.transparent,
+                    margin: EdgeInsets.zero,
+                    elevation: 0,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: indicadorSeleccionado == index
+                            ? item.$4
+                            : AppColors.dividerOf(context),
+                        width: indicadorSeleccionado == index ? 1.5 : 1,
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: onIndicadorSeleccionado == null
+                          ? null
+                          : () => onIndicadorSeleccionado!(index),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  item.$3,
+                                  color: item.$4,
+                                  size: 17,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      '${item.$2}',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: item.$4,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              item.$1,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (compacto) {
+      return _buildCompacto(context);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,11 +6,15 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  final String? usuarioInvitadoId;
+
+  const ResetPasswordScreen({
+    super.key,
+    this.usuarioInvitadoId,
+  });
 
   @override
-  State<ResetPasswordScreen> createState() =>
-      _ResetPasswordScreenState();
+  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
@@ -21,6 +24,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   bool _saving = false;
   bool _obscurePassword = true;
+  bool get _esInvitacion => widget.usuarioInvitadoId != null;
 
   @override
   void dispose() {
@@ -40,6 +44,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (auth.currentSession == null) {
         throw const AuthException(
           'El enlace expiró. Solicita uno nuevo.',
+        );
+      }
+      if (_esInvitacion && auth.currentUser?.id != widget.usuarioInvitadoId) {
+        throw const AuthException(
+          'La sesión no corresponde a la cuenta invitada.',
         );
       }
 
@@ -95,7 +104,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recuperar contraseña'),
+        title: Text(
+          _esInvitacion ? 'Activar cuenta' : 'Recuperar contraseña',
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -113,19 +124,20 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Crea tu nueva contraseña',
+                  _esInvitacion
+                      ? '¡Bienvenido a CafeterIA ESCOM!'
+                      : 'Crea tu nueva contraseña',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall,
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Ingresa una contraseña nueva y confírmala.',
+                Text(
+                  _esInvitacion
+                      ? 'Establece tu contraseña para comenzar a utilizar tu cuenta.'
+                      : 'Ingresa una contraseña nueva y confírmala.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
-
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -143,8 +155,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                       onPressed: () {
                         setState(() {
-                          _obscurePassword =
-                              !_obscurePassword;
+                          _obscurePassword = !_obscurePassword;
                         });
                       },
                     ),
@@ -156,9 +167,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 18),
-
                 TextFormField(
                   controller: _confirmController,
                   obscureText: _obscurePassword,
@@ -174,15 +183,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 32),
-
                 ElevatedButton(
                   onPressed: _saving ? null : _savePassword,
                   child: _saving
                       ? const CircularProgressIndicator()
-                      : const Text(
-                          'Guardar nueva contraseña',
+                      : Text(
+                          _esInvitacion
+                              ? 'Activar mi cuenta'
+                              : 'Guardar nueva contraseña',
                         ),
                 ),
               ],

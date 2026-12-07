@@ -102,7 +102,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: AppColors.primaryOf(context).withValues(alpha: 0.14),
+                        color: AppColors.primaryOf(context)
+                            .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Center(
@@ -112,10 +113,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 16),
                     Text(
                       AppStrings.appName,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryOf(context),
-                          ),
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryOf(context),
+                              ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -247,6 +249,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       label: const Text(AppStrings.loginWithGoogle),
                     ),
                     const SizedBox(height: 32),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: isLoading
+                            ? null
+                            : () => context.push(
+                                  AppRoutes.acceptInvitation,
+                                ),
+                        icon: const Icon(
+                          Icons.mark_email_read_outlined,
+                        ),
+                        label: const Text(
+                          'Tengo una invitación',
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
 
                     // Link a pantalla de registro
                     Row(
