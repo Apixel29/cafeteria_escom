@@ -4,6 +4,7 @@ import '../cart/cart_screen.dart';
 import '../menu/menu_screen.dart';
 import '../orders/my_orders_screen.dart';
 import '../profile/profile_screen.dart';
+import '../../widgets/notification_bell.dart';
 
 /// Navegacion principal de cliente. El contenido del carrito es compartido
 /// entre Menu y Carrito mediante Riverpod.
@@ -22,7 +23,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = <Widget>[
       const MenuScreen(),
       CartScreen(onPedidoCreado: () {
-        setState(() { _currentIndex = 2; });
+        setState(() {
+          _currentIndex = 2;
+        });
       }),
       const MyOrdersScreen(),
       const ProfileScreen(),
@@ -32,20 +35,15 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(_getTitleForIndex(_currentIndex)),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none_outlined),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Notificaciones en desarrollo')),
-              );
-            },
-          ),
+          const NotificationBell(),
         ],
       ),
       body: pages[_currentIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() { _currentIndex = index; }),
+        onDestinationSelected: (index) => setState(() {
+          _currentIndex = index;
+        }),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.restaurant_menu_outlined),
@@ -74,10 +72,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _getTitleForIndex(int index) {
     switch (index) {
-      case 1: return AppStrings.cart;
-      case 2: return AppStrings.orders;
-      case 3: return AppStrings.profile;
-      default: return AppStrings.appName;
+      case 1:
+        return AppStrings.cart;
+      case 2:
+        return AppStrings.orders;
+      case 3:
+        return AppStrings.profile;
+      default:
+        return AppStrings.appName;
     }
   }
 }

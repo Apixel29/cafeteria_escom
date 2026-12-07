@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../widgets/notification_bell.dart';
 import 'admin_users_screen.dart';
 import 'admin_products_screen.dart';
 import '../staff/delivery_qr_scanner_screen.dart';
@@ -260,6 +261,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       appBar: AppBar(
         title: const Text('Panel del administrador'),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _recargar,
