@@ -32,7 +32,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (authUser == null) return null;
     return Supabase.instance.client
         .from('profiles')
-        .select('nombre, apellidos, avatar_url, created_at')
+        .select('nombre, apellidos, avatar_url, created_at, fecha_nacimiento')
         .eq('id', authUser.id)
         .maybeSingle();
   }
@@ -212,6 +212,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Card(
                 child: Column(
                   children: [
+                    if (profile?['fecha_nacimiento'] != null) ...[
+                      ListTile(
+                        leading: Icon(Icons.cake_outlined,
+                            color: AppColors.primaryOf(context)),
+                        title: const Text('Fecha de nacimiento'),
+                        subtitle: Text(DateFormat('dd/MM/yyyy').format(
+                            DateTime.parse(
+                                profile!['fecha_nacimiento'].toString()))),
+                      ),
+                      const Divider(height: 1),
+                    ],
                     if (createdAt != null) ...[
                       ListTile(
                         leading: Icon(Icons.calendar_today_outlined,

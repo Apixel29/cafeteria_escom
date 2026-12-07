@@ -263,6 +263,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         actions: [
           const NotificationBell(),
           IconButton(
+            tooltip: 'Mi perfil',
+            onPressed: () => context.push('/profile'),
+            icon: const Icon(Icons.person_outline),
+          ),
+          IconButton(
             tooltip: 'Actualizar',
             onPressed: _recargar,
             icon: const Icon(Icons.refresh_rounded),
