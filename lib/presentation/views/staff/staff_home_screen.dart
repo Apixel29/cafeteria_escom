@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/currency_input_formatter.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import 'delivery_qr_scanner_screen.dart';
 
@@ -41,7 +42,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     }
     final rows = await client
         .from('pedidos')
-        .select('id, tipo_entrega, salon, estado, motivo_cancelacion, '
+        .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, motivo_cancelacion, '
             'total, created_at, pedido_detalles(nombre_producto, cantidad)')
         .order('created_at', ascending: false)
         .limit(100);
@@ -374,10 +375,70 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                   ),
                 ),
             const SizedBox(height: 6),
-            Text('Total: \$${total.toStringAsFixed(2)} MXN',
+            Text('Total: \$${FormatoMoneda.formatear(total)} MXN',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: AppColors.primaryOf(context))),
+            Builder(
+              builder: (context) {
+                final metodo = p['metodo_pago']?.toString() ?? 'efectivo';
+                final pagoConVal = p['pago_con'];
+                final pagoCon = pagoConVal is num
+                    ? pagoConVal.toDouble()
+                    : double.tryParse(pagoConVal?.toString() ?? '');
+                final iconoPago = switch (metodo) {
+                  'tarjeta' => Icons.credit_card_outlined,
+                  'transferencia' => Icons.account_balance_outlined,
+                  _ => Icons.payments_outlined,
+                };
+                final textoPago = switch (metodo) {
+                  'transferencia' =>
+                    'Transferencia · Verificar comprobante del cliente',
+                  'tarjeta' => esSalon
+                      ? 'Tarjeta · Llevar terminal al salón'
+                      : 'Tarjeta en caja',
+                  _ => (esSalon && pagoCon != null)
+                      ? 'Efectivo · Paga con \$${FormatoMoneda.formatear(pagoCon)} · Cambio: \$${FormatoMoneda.formatear((pagoCon - total).clamp(0, double.infinity))}'
+                      : 'Efectivo',
+                };
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceVariantOf(context),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.dividerOf(context),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        iconoPago,
+                        size: 20,
+                        color: AppColors.primaryOf(context),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          textoPago,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimaryOf(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             if (estado == 'cancelado' &&
                 (p['motivo_cancelacion']?.toString().isNotEmpty ?? false)) ...[
               const SizedBox(height: 10),

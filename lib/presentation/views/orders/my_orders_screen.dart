@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/currency_input_formatter.dart';
 
 /// Pedidos del cliente. Las politicas RLS impiden leer cuentas ajenas.
 /// No se muestra el UUID ni el rol en la interfaz.
@@ -28,7 +29,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     final client = Supabase.instance.client;
     final filas = await client
         .from('pedidos')
-        .select('id, tipo_entrega, salon, estado, total, created_at, '
+        .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, total, created_at, '
             'pedido_detalles(nombre_producto, cantidad, precio_unitario, subtotal)')
         .order('created_at', ascending: false);
 
@@ -292,10 +293,71 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                                 '${detalle['cantidad'] ?? 0} × ${detalle['nombre_producto'] ?? 'Producto'}'),
                           ),
                         const SizedBox(height: 6),
-                        Text('Total: \$${total.toStringAsFixed(2)} MXN',
+                        Text('Total: \$${FormatoMoneda.formatear(total)} MXN',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primaryOf(context))),
+                        Builder(
+                          builder: (context) {
+                            final metodo =
+                                p['metodo_pago']?.toString() ?? 'efectivo';
+                            final pagoConVal = p['pago_con'];
+                            final pagoCon = pagoConVal is num
+                                ? pagoConVal.toDouble()
+                                : double.tryParse(pagoConVal?.toString() ?? '');
+                            final detallePago = switch (metodo) {
+                              'transferencia' =>
+                                'Transferencia · Mostrar comprobante al empleado',
+                              'tarjeta' => tipo == 'salon'
+                                  ? 'Tarjeta · El empleado llevará terminal'
+                                  : 'Tarjeta',
+                              _ => (tipo == 'salon' && pagoCon != null)
+                                  ? 'Efectivo · Pagas con \$${FormatoMoneda.formatear(pagoCon)} (cambio \$${FormatoMoneda.formatear((pagoCon - total).clamp(0, double.infinity))})'
+                                  : 'Efectivo',
+                            };
+                            final iconoPago = switch (metodo) {
+                              'tarjeta' => Icons.credit_card_outlined,
+                              'transferencia' => Icons.account_balance_outlined,
+                              _ => Icons.payments_outlined,
+                            };
+                            return Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceVariantOf(context),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.dividerOf(context),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    iconoPago,
+                                    size: 20,
+                                    color: AppColors.primaryOf(context),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Pago: $detallePago',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textPrimaryOf(context),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                         if (estado == 'listo' &&
                             (p['codigo_qr']?.toString().isNotEmpty ??
                                 false)) ...[
