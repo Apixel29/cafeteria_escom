@@ -40,6 +40,7 @@ class ProductoRemoteDataSourceImpl implements ProductoRemoteDataSource {
       'categoriaId': fila['categoria_id']?.toString() ?? '',
       'disponible': fila['disponible'] ?? false,
       'stock': fila['stock'] ?? 0,
+      'dias_disponibles': fila['dias_disponibles'],
     });
   }
 
@@ -52,6 +53,7 @@ class ProductoRemoteDataSourceImpl implements ProductoRemoteDataSource {
       'categoria_id': producto.categoriaId,
       'disponible': producto.disponible,
       'stock': producto.stock,
+      'dias_disponibles': producto.diasDisponibles,
     };
   }
 
@@ -69,7 +71,7 @@ class ProductoRemoteDataSourceImpl implements ProductoRemoteDataSource {
   Future<List<ProductoModel>> getProductos() async {
     final filas = await _supabase
         .from('productos')
-        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock')
+        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock, dias_disponibles')
         .eq('disponible', true)
         .order('nombre', ascending: true);
     return filas.map(_productoDesdeFila).toList();
@@ -79,7 +81,7 @@ class ProductoRemoteDataSourceImpl implements ProductoRemoteDataSource {
   Future<List<ProductoModel>> getProductosByCategoria(String categoriaId) async {
     final filas = await _supabase
         .from('productos')
-        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock')
+        .select('id, nombre, descripcion, precio, imagen_url, categoria_id, disponible, stock, dias_disponibles')
         .eq('disponible', true)
         .eq('categoria_id', categoriaId)
         .order('nombre', ascending: true);

@@ -102,7 +102,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: AppColors.primaryOf(context).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Center(
@@ -114,14 +114,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       AppStrings.appName,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: AppColors.primaryOf(context),
                           ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       AppStrings.login,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                           ),
                     ),
                   ],
@@ -223,7 +223,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
                             'o continúa con',
-                            style: TextStyle(color: AppColors.textSecondary),
+                            style: TextStyle(
+                              color: AppColors.textSecondaryOf(context),
+                            ),
                           ),
                         ),
                         const Expanded(child: Divider()),

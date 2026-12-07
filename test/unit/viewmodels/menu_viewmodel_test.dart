@@ -31,6 +31,15 @@ class MockProductoRepository implements ProductoRepository {
       categoriaId: 'cat_bebidas',
       stock: 5,
     ),
+    const ProductoEntity(
+      id: 'prod_3',
+      nombre: 'Pozole Rojo Especial',
+      descripcion: 'Solo miercoles',
+      precio: 65.0,
+      categoriaId: 'cat_desayunos',
+      stock: 8,
+      diasDisponibles: [DateTime.wednesday],
+    ),
   ];
 
   @override
@@ -83,8 +92,10 @@ void main() {
       await Future.delayed(const Duration(milliseconds: 50));
 
       expect(viewModel.state.categorias.length, 2);
-      expect(viewModel.state.productos.length, 2);
-      expect(viewModel.state.productosFiltrados.length, 2);
+      expect(viewModel.state.productos.length, 3);
+      expect(viewModel.state.productosFiltradosParaDia(DateTime.monday).length, 2);
+      expect(viewModel.state.productosFiltradosParaDia(DateTime.wednesday).length, 3);
+      expect(viewModel.state.productosFiltradosParaDia(DateTime.sunday).length, 2);
     });
 
     test('selectCategory filtra productos por categoria seleccionada', () async {

@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import 'admin_users_screen.dart';
 import 'admin_products_screen.dart';
+import '../staff/delivery_qr_scanner_screen.dart';
 import '../staff/staff_home_screen.dart';
 
 /// Panel inicial de gestión. La consulta de usuarios ya es real;
@@ -25,6 +26,23 @@ class AdminDashboardScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _abrirEscaner(BuildContext context) async {
+    final confirmado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const DeliveryQrScannerScreen(),
+      ),
+    );
+    if (!context.mounted) return;
+    if (confirmado == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Entrega confirmada. Pedido completado.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
@@ -38,9 +56,19 @@ class AdminDashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Escanear QR de entrega',
+        onPressed: () => _abrirEscaner(context),
+        backgroundColor: AppColors.isDark(context)
+            ? AppColors.primaryContainerDark
+            : AppColors.primary,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.qr_code_scanner),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
           children: [
             Container(
               padding: const EdgeInsets.all(22),
@@ -82,20 +110,23 @@ class AdminDashboardScreen extends ConsumerWidget {
             ..._sections.map((section) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Card(
-                    color: Colors.white,
+                    color: AppColors.surfaceOf(context),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(
-                        color: AppColors.divider,
+                      side: BorderSide(
+                        color: AppColors.dividerOf(context),
                       ),
                     ),
                     child: ListTile(
                       contentPadding: const EdgeInsets.all(14),
                       leading: CircleAvatar(
-                        backgroundColor:
-                            AppColors.primary.withValues(alpha: 0.12),
-                        child: Icon(section.icon, color: AppColors.primary),
+                        backgroundColor: AppColors.primaryOf(context)
+                            .withValues(alpha: 0.14),
+                        child: Icon(
+                          section.icon,
+                          color: AppColors.primaryOf(context),
+                        ),
                       ),
                       title: Text(section.title,
                           style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -187,7 +218,7 @@ class _AdminSectionScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(22),
         children: [
-          Icon(section.icon, size: 52, color: AppColors.primary),
+          Icon(section.icon, size: 52, color: AppColors.primaryOf(context)),
           const SizedBox(height: 14),
           Text(section.subtitle,
               textAlign: TextAlign.center,
@@ -197,8 +228,8 @@ class _AdminSectionScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           ...section.nextTasks.map((task) => ListTile(
-                leading: const Icon(Icons.check_circle_outline,
-                    color: AppColors.primary),
+                leading: Icon(Icons.check_circle_outline,
+                    color: AppColors.primaryOf(context)),
                 title: Text(task),
               )),
           const SizedBox(height: 12),

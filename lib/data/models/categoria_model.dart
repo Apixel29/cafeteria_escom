@@ -11,7 +11,7 @@ class CategoriaModel extends CategoriaEntity {
     required super.orden,
   });
 
-  /// Factory constructor desde un Map JSON o Firestore
+  /// Factory constructor desde un Map JSON
   factory CategoriaModel.fromJson(Map<String, dynamic> json, {String? docId}) {
     return CategoriaModel(
       id: docId ?? (json['id'] as String? ?? ''),
@@ -41,7 +41,7 @@ class CategoriaModel extends CategoriaEntity {
     );
   }
 
-  /// Serialización a Map JSON / Firestore
+  /// Serialización a Map JSON
   Map<String, dynamic> toJson() {
     return {
       'id': id,

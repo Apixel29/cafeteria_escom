@@ -2,7 +2,7 @@ import '../../domain/entities/producto_entity.dart';
 
 /// Modelo de datos para [ProductoEntity].
 ///
-/// Soporta serialización bidireccional para Cloud Firestore y para
+/// Soporta serialización bidireccional para Supabase/JSON y para
 /// la base de datos relacional SQLite (`sqflite`) local (Sprint 2 - RF2).
 class ProductoModel extends ProductoEntity {
   const ProductoModel({
@@ -14,9 +14,10 @@ class ProductoModel extends ProductoEntity {
     required super.categoriaId,
     super.disponible = true,
     super.stock = 0,
+    super.diasDisponibles = ProductoEntity.todosLosDiasHabiles,
   });
 
-  /// Factory constructor desde un Map JSON o Cloud Firestore
+  /// Factory constructor desde un Map JSON
   factory ProductoModel.fromJson(Map<String, dynamic> json, {String? docId}) {
     return ProductoModel(
       id: docId ?? (json['id'] as String? ?? ''),
@@ -29,6 +30,9 @@ class ProductoModel extends ProductoEntity {
           ? json['disponible'] as bool
           : (json['disponible'] == 1),
       stock: (json['stock'] as num?)?.toInt() ?? 0,
+      diasDisponibles: ProductoEntity.normalizarDias(
+        json['diasDisponibles'] ?? json['dias_disponibles'],
+      ),
     );
   }
 
@@ -43,6 +47,7 @@ class ProductoModel extends ProductoEntity {
       categoriaId: map['categoriaId'] as String? ?? '',
       disponible: (map['disponible'] as int? ?? 1) == 1,
       stock: (map['stock'] as int?) ?? 0,
+      diasDisponibles: ProductoEntity.normalizarDias(map['diasDisponibles']),
     );
   }
 
@@ -57,10 +62,11 @@ class ProductoModel extends ProductoEntity {
       categoriaId: entity.categoriaId,
       disponible: entity.disponible,
       stock: entity.stock,
+      diasDisponibles: entity.diasDisponibles,
     );
   }
 
-  /// Serialización para Cloud Firestore y APIs JSON
+  /// Serialización para APIs JSON y Supabase
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -71,6 +77,7 @@ class ProductoModel extends ProductoEntity {
       'categoriaId': categoriaId,
       'disponible': disponible,
       'stock': stock,
+      'diasDisponibles': diasDisponibles,
     };
   }
 
@@ -85,6 +92,7 @@ class ProductoModel extends ProductoEntity {
       'categoriaId': categoriaId,
       'disponible': disponible ? 1 : 0,
       'stock': stock,
+      'diasDisponibles': diasDisponibles.join(','),
     };
   }
 
@@ -98,6 +106,7 @@ class ProductoModel extends ProductoEntity {
     String? categoriaId,
     bool? disponible,
     int? stock,
+    List<int>? diasDisponibles,
   }) {
     return ProductoModel(
       id: id ?? this.id,
@@ -108,6 +117,7 @@ class ProductoModel extends ProductoEntity {
       categoriaId: categoriaId ?? this.categoriaId,
       disponible: disponible ?? this.disponible,
       stock: stock ?? this.stock,
+      diasDisponibles: diasDisponibles ?? this.diasDisponibles,
     );
   }
 }

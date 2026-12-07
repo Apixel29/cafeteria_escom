@@ -180,7 +180,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: AppColors.textPrimaryOf(context),
                             ),
                       ),
                       const SizedBox(height: 6),
@@ -189,16 +189,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ? actualEmail
                             : 'Correo no disponible',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
+                        ),
                       ),
                       if (snapshot.hasError) ...[
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'No pudimos consultar el perfil. Mostramos los datos de tu cuenta.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.warning,
+                            color: AppColors.warningOf(context),
                           ),
                         ),
                       ],
@@ -212,8 +214,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     if (createdAt != null) ...[
                       ListTile(
-                        leading: const Icon(Icons.calendar_today_outlined,
-                            color: AppColors.primary),
+                        leading: Icon(Icons.calendar_today_outlined,
+                            color: AppColors.primaryOf(context)),
                         title: const Text('Fecha de registro'),
                         subtitle:
                             Text(DateFormat('dd/MM/yyyy').format(createdAt)),
@@ -221,16 +223,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       const Divider(height: 1),
                     ],
                     ListTile(
-                      leading: const Icon(Icons.edit_outlined,
-                          color: AppColors.primary),
+                      leading: Icon(Icons.edit_outlined,
+                          color: AppColors.primaryOf(context)),
                       title: const Text('Editar perfil y fotografía'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _openEditProfile,
                     ),
                     const Divider(height: 1),
                     ListTile(
-                      leading: const Icon(Icons.lock_reset_outlined,
-                          color: AppColors.primary),
+                      leading: Icon(Icons.lock_reset_outlined,
+                          color: AppColors.primaryOf(context)),
                       title: const Text('Restablecer contraseña'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: actualEmail.isEmpty
@@ -248,8 +250,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   icon: const Icon(Icons.logout_outlined),
                   label: const Text('Cerrar sesión'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    side: const BorderSide(color: AppColors.error),
+                    foregroundColor: AppColors.errorOf(context),
+                    side: BorderSide(color: AppColors.errorOf(context)),
                   ),
                 ),
               ),

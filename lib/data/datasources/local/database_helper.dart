@@ -8,7 +8,7 @@ import 'package:path/path.dart';
 /// que los estudiantes consulten el menú y precios incluso sin conexión a internet.
 class DatabaseHelper {
   static const String _databaseName = 'cafeteria_escom.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   // Nombres de tablas
   static const String tableProductos = 'productos_cache';
@@ -34,7 +34,16 @@ class DatabaseHelper {
       path,
       version: _databaseVersion,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        "ALTER TABLE $tableProductos ADD COLUMN diasDisponibles TEXT NOT NULL DEFAULT '1,2,3,4,5'",
+      );
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -59,6 +68,7 @@ class DatabaseHelper {
         categoriaId TEXT NOT NULL,
         disponible INTEGER NOT NULL DEFAULT 1,
         stock INTEGER NOT NULL DEFAULT 0,
+        diasDisponibles TEXT NOT NULL DEFAULT '1,2,3,4,5',
         FOREIGN KEY (categoriaId) REFERENCES $tableCategorias (id)
       )
     ''');

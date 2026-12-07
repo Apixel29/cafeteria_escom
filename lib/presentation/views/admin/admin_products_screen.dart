@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'admin_resumen.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../domain/entities/producto_entity.dart';
 
 /// Catalogo real de Supabase. Las escrituras estan protegidas por RLS.
 /// No expone identificadores ni informacion de roles en pantalla.
@@ -44,7 +45,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       final productos = await _supabase
           .from('productos')
           .select(
-              'id, nombre, descripcion, precio, stock, disponible, imagen_url, categoria_id')
+              'id, nombre, descripcion, precio, stock, disponible, imagen_url, categoria_id, dias_disponibles')
           .order('nombre');
       return _DatosCatalogo(
         categorias:
@@ -106,6 +107,13 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
 
   Future<void> _cambiarVisibilidad(Map<String, dynamic> producto) async {
     final disponible = producto['disponible'] == true;
+    if (!disponible && _stock(producto) <= 0) {
+      _mensaje(
+        'No se puede mostrar en el menú con stock en 0. Agrega existencias primero.',
+        error: true,
+      );
+      return;
+    }
     if (disponible) {
       final confirmar = await showDialog<bool>(
         context: context,
@@ -240,7 +248,6 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Productos e inventario'),
         actions: [
@@ -268,10 +275,10 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.cloud_off_outlined,
                         size: 52,
-                        color: AppColors.primary,
+                        color: AppColors.primaryOf(context),
                       ),
                       const SizedBox(height: 16),
                       const Text(
@@ -368,25 +375,25 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                             'Productos',
                             todos.length,
                             Icons.inventory_2_outlined,
-                            AppColors.primary,
+                            AppColors.primaryOf(context),
                           ),
                           (
                             'Disponibles',
                             disponibles,
                             Icons.check_circle_outline,
-                            AppColors.success,
+                            AppColors.successOf(context),
                           ),
                           (
                             'Stock bajo',
                             stockBajo,
                             Icons.warning_amber_rounded,
-                            AppColors.warning,
+                            AppColors.warningOf(context),
                           ),
                           (
                             'Agotados',
                             agotados,
                             Icons.remove_shopping_cart,
-                            AppColors.error,
+                            AppColors.errorOf(context),
                           ),
                         ],
                       ),
@@ -434,13 +441,16 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                             FilterChip(
                               label: Text(filtro),
                               selected: _filtro == filtro,
-                              selectedColor: AppColors.primary,
-                              backgroundColor: AppColors.surfaceVariant,
+                              selectedColor: AppColors.isDark(context)
+                                  ? AppColors.primaryContainerDark
+                                  : AppColors.primary,
+                              backgroundColor:
+                                  AppColors.surfaceVariantOf(context),
                               checkmarkColor: Colors.white,
                               labelStyle: TextStyle(
                                 color: _filtro == filtro
                                     ? Colors.white
-                                    : AppColors.textPrimary,
+                                    : AppColors.textPrimaryOf(context),
                                 fontWeight: FontWeight.w600,
                               ),
                               onSelected: (_) {
@@ -454,8 +464,8 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                       const SizedBox(height: 16),
                       Text(
                         '${productos.length} productos encontrados',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: AppColors.textSecondaryOf(context),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -464,17 +474,17 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                 }
 
                 if (productos.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Column(
                       children: [
                         Icon(
                           Icons.inventory_2_outlined,
                           size: 48,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                         ),
-                        SizedBox(height: 12),
-                        Text('No hay productos para mostrar.'),
+                        const SizedBox(height: 12),
+                        const Text('No hay productos para mostrar.'),
                       ],
                     ),
                   );
@@ -508,29 +518,29 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
             : 'Disponible';
 
     final colorEstado = !disponible
-        ? AppColors.textSecondary
+        ? AppColors.textSecondaryOf(context)
         : stock <= 0
-            ? AppColors.error
-            : AppColors.success;
+            ? AppColors.errorOf(context)
+            : AppColors.successOf(context);
 
-    const imagenVacia = ColoredBox(
-      color: AppColors.surfaceVariant,
+    final imagenVacia = ColoredBox(
+      color: AppColors.surfaceVariantOf(context),
       child: Center(
         child: Icon(
           Icons.restaurant_menu,
-          color: AppColors.primary,
+          color: AppColors.primaryOf(context),
           size: 32,
         ),
       ),
     );
 
     return Card(
-      color: Colors.white,
+      color: AppColors.surfaceOf(context),
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.divider),
+        side: BorderSide(color: AppColors.dividerOf(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -572,16 +582,16 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                           datos,
                           producto['categoria_id'] as String?,
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppColors.textSecondaryOf(context),
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         '\$${precio.toStringAsFixed(2)} MXN',
-                        style: const TextStyle(
-                          color: AppColors.primary,
+                        style: TextStyle(
+                          color: AppColors.primaryOf(context),
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -592,7 +602,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            const Divider(color: AppColors.divider),
+            Divider(color: AppColors.dividerOf(context)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 12,
@@ -604,10 +614,10 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: stock <= 0
-                        ? AppColors.error
+                        ? AppColors.errorOf(context)
                         : stock <= 5
-                            ? AppColors.warning
-                            : AppColors.textPrimary,
+                            ? AppColors.warningOf(context)
+                            : AppColors.textPrimaryOf(context),
                   ),
                 ),
                 Container(
@@ -616,7 +626,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: colorEstado.withValues(alpha: 0.12),
+                    color: colorEstado.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -627,6 +637,46 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                ),
+                Builder(
+                  builder: (_) {
+                    final dias = ProductoEntity.normalizarDias(
+                      producto['dias_disponibles'],
+                    );
+                    final esEspecifico = dias.length < 5;
+                    final colorDias = esEspecifico
+                        ? AppColors.primaryOf(context)
+                        : AppColors.textSecondaryOf(context);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorDias.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 13,
+                            color: colorDias,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            ProductoEntity.formatearDias(dias),
+                            style: TextStyle(
+                              color: colorDias,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -649,9 +699,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                   onPressed:
                       _eliminando ? null : () => _eliminarProducto(producto),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    side: const BorderSide(
-                      color: AppColors.error,
+                    foregroundColor: AppColors.errorOf(context),
+                    side: BorderSide(
+                      color: AppColors.errorOf(context),
                     ),
                   ),
                   icon: const Icon(Icons.delete_outline),
@@ -703,6 +753,11 @@ class _FormularioProductoState extends State<_FormularioProducto> {
   late final TextEditingController _imagen;
   String? _categoriaId;
   bool _disponible = true;
+  late Set<int> _diasSeleccionados;
+  String? _errorDias;
+
+  bool get _todosLosDias => ProductoEntity.todosLosDiasHabiles
+      .every(_diasSeleccionados.contains);
 
   @override
   void initState() {
@@ -718,8 +773,14 @@ class _FormularioProductoState extends State<_FormularioProducto> {
     if (_categoriaId == null && widget.categorias.isNotEmpty) {
       _categoriaId = widget.categorias.first['id'] as String;
     }
-    _disponible = p?['disponible'] != false;
+    _disponible = p?['disponible'] != false &&
+        ((p?['stock'] as num?)?.toInt() ?? 0) > 0;
+    _diasSeleccionados = ProductoEntity.normalizarDias(
+      p?['dias_disponibles'],
+    ).toSet();
   }
+
+  bool get _sinStock => (int.tryParse(_stock.text.trim()) ?? 0) <= 0;
 
   @override
   void dispose() {
@@ -732,9 +793,18 @@ class _FormularioProductoState extends State<_FormularioProducto> {
   }
 
   void _guardar() {
-    if (!_formKey.currentState!.validate()) return;
+    final formValido = _formKey.currentState!.validate();
+    if (_diasSeleccionados.isEmpty) {
+      setState(() {
+        _errorDias = 'Selecciona al menos un día de venta';
+      });
+      return;
+    }
+    if (!formValido) return;
     final precio = double.parse(_precio.text.trim().replaceAll(',', '.'));
     final stock = int.parse(_stock.text.trim());
+    final disponibleFinal = stock <= 0 ? false : _disponible;
+    final diasOrdenados = _diasSeleccionados.toList()..sort();
     Navigator.of(context).pop({
       'nombre': _nombre.text.trim(),
       'descripcion': _descripcion.text.trim(),
@@ -742,7 +812,8 @@ class _FormularioProductoState extends State<_FormularioProducto> {
       'stock': stock,
       'imagen_url': _imagen.text.trim(),
       'categoria_id': _categoriaId,
-      'disponible': _disponible,
+      'disponible': disponibleFinal,
+      'dias_disponibles': diasOrdenados,
     });
   }
 
@@ -810,6 +881,14 @@ class _FormularioProductoState extends State<_FormularioProducto> {
                   controller: _stock,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Existencias'),
+                  onChanged: (v) {
+                    final n = int.tryParse(v.trim());
+                    setState(() {
+                      if (n != null && n <= 0) {
+                        _disponible = false;
+                      }
+                    });
+                  },
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
                     return n == null || n < 0
@@ -839,11 +918,80 @@ class _FormularioProductoState extends State<_FormularioProducto> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Mostrar en el menu'),
-                  value: _disponible,
+                  subtitle: _sinStock
+                      ? const Text(
+                          'Se desactiva automáticamente cuando las existencias son 0.',
+                          style: TextStyle(fontSize: 12),
+                        )
+                      : null,
+                  value: _sinStock ? false : _disponible,
+                  onChanged: _sinStock
+                      ? null
+                      : (v) => setState(() {
+                            _disponible = v;
+                          }),
+                ),
+                const Divider(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Se vende todos los días (L-V)'),
+                  subtitle: Text(
+                    _diasSeleccionados.isEmpty
+                        ? 'Ningún día seleccionado'
+                        : ProductoEntity.formatearDias(
+                            _diasSeleccionados.toList()..sort(),
+                          ),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  value: _todosLosDias,
                   onChanged: (v) => setState(() {
-                    _disponible = v;
+                    _errorDias = null;
+                    if (v) {
+                      _diasSeleccionados =
+                          ProductoEntity.todosLosDiasHabiles.toSet();
+                    } else {
+                      _diasSeleccionados = {DateTime.monday};
+                    }
                   }),
                 ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: ProductoEntity.todosLosDiasHabiles.map((dia) {
+                      final seleccionado = _diasSeleccionados.contains(dia);
+                      return FilterChip(
+                        label: Text(
+                          ProductoEntity.nombresCortosDias[dia] ?? '$dia',
+                        ),
+                        selected: seleccionado,
+                        onSelected: (activo) => setState(() {
+                          _errorDias = null;
+                          if (activo) {
+                            _diasSeleccionados.add(dia);
+                          } else {
+                            _diasSeleccionados.remove(dia);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                if (_errorDias != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _errorDias!,
+                        style: const TextStyle(
+                          color: AppColors.error,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

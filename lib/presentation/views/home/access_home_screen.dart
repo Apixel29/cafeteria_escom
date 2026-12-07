@@ -231,10 +231,10 @@ class _AccessHomeScreenState
               children: [
                 const SizedBox(height: 20),
 
-                const Icon(
+                Icon(
                   Icons.account_circle_outlined,
                   size: 78,
-                  color: AppColors.primary,
+                  color: AppColors.primaryOf(context),
                 ),
 
                 const SizedBox(height: 20),
@@ -260,8 +260,8 @@ class _AccessHomeScreenState
                   Text(
                     'Google muestra: $nombreGoogle',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: AppColors.textSecondaryOf(context),
                     ),
                   ),
                 ],
@@ -361,10 +361,10 @@ class _AccessHomeScreenState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_outline,
                       size: 54,
-                      color: AppColors.primary,
+                      color: AppColors.primaryOf(context),
                     ),
 
                     const SizedBox(height: 18),

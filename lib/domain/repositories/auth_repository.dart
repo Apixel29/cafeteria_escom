@@ -5,7 +5,7 @@ import '../entities/user_entity.dart';
 /// Contrato que define todas las operaciones de autenticación.
 ///
 /// La capa de dominio depende de esta abstracción, no de la
-/// implementación concreta (Firebase), respetando el principio
+/// implementación concreta (Supabase), respetando el principio
 /// de inversión de dependencias (DIP de SOLID).
 abstract class AuthRepository {
   /// Inicia sesión con correo y contraseña.
