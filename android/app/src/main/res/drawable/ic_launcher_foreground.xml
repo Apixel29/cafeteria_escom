@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Tarjeta blanca redondeada como en SplashScreen -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,25 L74,25 A12,12 0 0 1 86,37 L86,71 A12,12 0 0 1 74,83 L34,83 A12,12 0 0 1 22,71 L22,37 A12,12 0 0 1 34,25 Z" />
+
+    <!-- Vapor izquierdo -->
+    <path
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M46,44 C44,41 48,38 46,35" />
+
+    <!-- Vapor central -->
+    <path
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M53,43 C51,39.5 55,36.5 53,33" />
+
+    <!-- Vapor derecho -->
+    <path
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M60,44 C58,41 62,38 60,35" />
+
+    <!-- Asa de la taza -->
+    <path
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="3.8"
+        android:fillColor="#00000000"
+        android:pathData="M68,52 L72,52 C75.5,52 77.5,54.5 77.5,58 C77.5,61.5 75.5,64 72,64 L66.5,64" />
+
+    <!-- Plato inferior -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M33,71.5 C33,69.8 42.5,68.5 54,68.5 C65.5,68.5 75,69.8 75,71.5 C75,73.5 65.5,75.2 54,75.2 C42.5,75.2 33,73.5 33,71.5 Z" />
+
+    <!-- Cuerpo de la taza -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.2"
+        android:pathData="M37,48 L69,48 L66.8,64.5 C66.2,68.5 61.2,71 53,71 C44.8,71 39.8,68.5 39.2,64.5 Z" />
+
+    <!-- Borde superior de la taza -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="1.2"
+        android:pathData="M37,48 C37,45.8 44.2,44.2 53,44.2 C61.8,44.2 69,45.8 69,48 C69,50.2 61.8,51.8 53,51.8 C44.2,51.8 37,50.2 37,48 Z" />
+
+    <!-- Cafe dentro de la taza -->
+    <path
+        android:fillColor="#6F3E1D"
+        android:pathData="M40.5,48.1 C40.5,46.7 46.1,45.7 53,45.7 C59.9,45.7 65.5,46.7 65.5,48.1 C65.5,49.5 59.9,50.5 53,50.5 C46.1,50.5 40.5,49.5 40.5,48.1 Z" />
+</vector>
