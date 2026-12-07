@@ -507,6 +507,12 @@
       "verify_jwt": false,
       "import_map": "./functions/admin-eliminar-usuario/deno.json",
       "entrypoint": "./functions/admin-eliminar-usuario/index.ts"
+    },
+    "enviar-notificacion-push": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/enviar-notificacion-push/deno.json",
+      "entrypoint": "./functions/enviar-notificacion-push/index.ts"
     }
   }
 }

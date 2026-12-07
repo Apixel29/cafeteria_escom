@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/services/notification_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 
 /// Perfil público del usuario.
@@ -20,11 +21,60 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late Future<Map<String, dynamic>?> _profileFuture;
+  bool _esCliente = false;
+  bool _sugerenciasActivas = true;
+  bool _actualizandoSugerencias = false;
 
   @override
   void initState() {
     super.initState();
     _profileFuture = _loadProfile();
+    _cargarPreferenciasNotificaciones();
+  }
+
+  Future<void> _cargarPreferenciasNotificaciones() async {
+    final authUser = Supabase.instance.client.auth.currentUser;
+    if (authUser == null) return;
+    try {
+      final rolRow = await Supabase.instance.client
+          .from('user_roles')
+          .select('rol')
+          .eq('user_id', authUser.id)
+          .maybeSingle();
+      final esCliente = rolRow?['rol'] == 'cliente';
+      final activas =
+          await NotificationService.instance.estanSugerenciasActivas();
+      if (!mounted) return;
+      setState(() {
+        _esCliente = esCliente;
+        _sugerenciasActivas = activas;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _cambiarSugerencias(bool valor) async {
+    if (_actualizandoSugerencias) return;
+    setState(() {
+      _actualizandoSugerencias = true;
+      _sugerenciasActivas = valor;
+    });
+    try {
+      await NotificationService.instance.setSugerenciasActivas(valor);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            valor
+                ? 'Sugerencias de pedidos activadas.'
+                : 'Sugerencias de pedidos desactivadas.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _actualizandoSugerencias = false);
+      }
+    }
   }
 
   Future<Map<String, dynamic>?> _loadProfile() async {
@@ -250,6 +300,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ? null
                           : () => _requestReset(actualEmail),
                     ),
+                    if (_esCliente) ...[
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        secondary: Icon(
+                          Icons.notifications_active_outlined,
+                          color: AppColors.primaryOf(context),
+                        ),
+                        title: const Text('Sugerencias y antojos'),
+                        subtitle: const Text(
+                          'Recibe recordatorios aleatorios para pedir entre clases',
+                        ),
+                        value: _sugerenciasActivas,
+                        onChanged: _actualizandoSugerencias
+                            ? null
+                            : _cambiarSugerencias,
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/services/notification_service.dart';
 
 Stream<List<Map<String, dynamic>>> _notificaciones(String uid) =>
     Supabase.instance.client
@@ -55,20 +56,20 @@ class _NotificationBellState extends State<NotificationBell> {
         _error = false;
       });
       if (newRows.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              ModalRoute.of(context)?.isCurrent != true ||
-              Supabase.instance.client.auth.currentUser?.id != uid) {
-            return;
-          }
-          final message = newRows.length == 1
-              ? (newRows.first['titulo'] ?? 'Nueva notificación').toString()
-              : 'Tienes ${newRows.length} notificaciones nuevas';
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(
-                content: Text(message), behavior: SnackBarBehavior.floating),
+        for (final row in newRows.take(3)) {
+          final titulo = (row['titulo'] ?? 'Nueva notificación').toString();
+          final mensaje = (row['mensaje'] ?? '').toString();
+          final tipo = (row['tipo'] ?? 'general').toString();
+          final id = row['id']?.toString();
+          unawaited(
+            NotificationService.instance.mostrarNotificacionPedido(
+              titulo: titulo,
+              cuerpo: mensaje.isNotEmpty ? mensaje : titulo,
+              notificacionId: id,
+              tipo: tipo,
+            ),
           );
-        });
+        }
       }
     }, onError: (Object error, StackTrace stackTrace) {
       if (mounted) setState(() => _error = true);
@@ -164,6 +165,7 @@ class _NotificationsScreenState extends State<_NotificationsScreen> {
         'recibido' || 'nuevo_pedido' => Icons.receipt_long_outlined,
         'preparando' => Icons.soup_kitchen_outlined,
         'listo' => Icons.shopping_bag_outlined,
+        'llegada_salon' => Icons.notifications_active_outlined,
         'entregado' || 'completado' => Icons.check_circle_outline,
         'pedido_ampliado' || 'ampliacion_cliente' => Icons.add_shopping_cart,
         'cancelado' || 'cancelacion_cliente' => Icons.cancel_outlined,

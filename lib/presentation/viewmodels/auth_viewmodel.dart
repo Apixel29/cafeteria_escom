@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/notification_service.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/auth/login_usecase.dart';
 import '../../domain/usecases/auth/register_usecase.dart';
@@ -264,6 +265,7 @@ class AuthViewModel extends StateNotifier<AuthState> {
 
   /// Cierra la sesión activa y borra credenciales de almacenamiento seguro
   Future<void> logout() async {
+    await NotificationService.instance.onUserSignedOut();
     await _logoutUseCase();
     state = const AuthState(status: AuthStatus.unauthenticated);
   }

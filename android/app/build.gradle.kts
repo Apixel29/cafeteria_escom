@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Aplica Google Services automaticamente cuando existe android/app/google-services.json
+// para habilitar Firebase Cloud Messaging sin bloquear compilaciones previas a la configuracion.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.escom.cafeteria_escom"
     compileSdk = flutter.compileSdkVersion

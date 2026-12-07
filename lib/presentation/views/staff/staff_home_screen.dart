@@ -89,7 +89,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     final rows = await client
         .from('pedidos')
         .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, '
-            'motivo_cancelacion, total, created_at, '
+            'motivo_cancelacion, total, aviso_salon_at, created_at, '
             'pedido_detalles(producto_id, nombre_producto, cantidad, subtotal, agotado)')
         .order('created_at', ascending: false)
         .limit(100);
@@ -373,6 +373,55 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     );
     if (motivo == null || motivo.trim().length < 5 || !mounted) return false;
     return _cambiarEstado(pedidoId, 'cancelado', motivo: motivo.trim());
+  }
+
+  Future<String?> _avisarLlegadaSalon(String pedidoId, String salon) async {
+    if (_procesando.contains(pedidoId)) return null;
+    setState(() {
+      _procesando.add(pedidoId);
+    });
+    try {
+      final res = await Supabase.instance.client.rpc(
+        'personal_avisar_llegada_salon',
+        params: <String, dynamic>{'p_pedido_id': pedidoId},
+      );
+      await _actualizarLista(mostrarCargando: false);
+      if (!mounted) return res?.toString();
+      final destino = salon.trim().isNotEmpty ? ' del salón ${salon.trim()}' : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Aviso enviado al cliente: ya estás afuera$destino.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      return res?.toString() ?? DateTime.now().toUtc().toIso8601String();
+    } on PostgrestException catch (e) {
+      debugPrint('Supabase al avisar llegada al salón: ${e.code}: ${e.message}');
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return null;
+    } catch (e) {
+      debugPrint('Error al avisar llegada al salón: $e');
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo enviar el aviso al cliente. Intenta de nuevo.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return null;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _procesando.remove(pedidoId);
+        });
+      }
+    }
   }
 
   String _folio(Map<String, dynamic> p) {
@@ -686,6 +735,41 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                             ],
                           ),
                         ),
+                        if (esSalon &&
+                            estado == 'listo' &&
+                            p['aviso_salon_at'] != null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.successOf(context)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.notifications_active_outlined,
+                                  size: 13,
+                                  color: AppColors.successOf(context),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Afuera · ${_hora(p['aviso_salon_at'])}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.successOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const Spacer(),
                         Icon(
                           Icons.chevron_right,
@@ -713,6 +797,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
 
     String estadoActual = pedidoInicial['estado']?.toString() ?? 'pendiente';
     double totalActual = (pedidoInicial['total'] as num?)?.toDouble() ?? 0;
+    String? avisoSalonActual = pedidoInicial['aviso_salon_at']?.toString();
     bool ocupadoModal = false;
     bool intentoSalirBloqueado = false;
 
@@ -1229,6 +1314,72 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                                 ),
                             ],
                           ),
+                        ],
+
+                        // Aviso directo para entregas al salón cuando el pedido ya está listo
+                        if (esSalon &&
+                            estadoActual == 'listo' &&
+                            !debeCancelarParaSalir) ...[
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: ocupadoModal
+                                  ? null
+                                  : () async {
+                                      setModalState(() {
+                                        ocupadoModal = true;
+                                      });
+                                      final nuevoAviso =
+                                          await _avisarLlegadaSalon(id, salon);
+                                      if (!modalContext.mounted) return;
+                                      setModalState(() {
+                                        ocupadoModal = false;
+                                        if (nuevoAviso != null) {
+                                          avisoSalonActual = nuevoAviso;
+                                        }
+                                      });
+                                    },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(double.infinity, 48),
+                              ),
+                              icon: const Icon(
+                                Icons.notifications_active_outlined,
+                              ),
+                              label: Text(
+                                avisoSalonActual == null
+                                    ? 'Avisar: ya estoy afuera del salón'
+                                    : 'Volver a avisar: estoy afuera del salón',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (avisoSalonActual != null) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline,
+                                  size: 15,
+                                  color: AppColors.successOf(modalContext),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Último aviso enviado a las ${_hora(avisoSalonActual)}',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.successOf(modalContext),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
 
                         // Botón de cancelar pedido (resaltado en rojo si es obligatorio cancelar)

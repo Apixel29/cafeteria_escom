@@ -118,7 +118,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     final filas = await client
         .from('pedidos')
         .select(
-            'id, tipo_entrega, salon, estado, metodo_pago, pago_con, motivo_cancelacion, total, created_at, '
+            'id, tipo_entrega, salon, estado, metodo_pago, pago_con, motivo_cancelacion, total, aviso_salon_at, created_at, '
             'pedido_detalles(nombre_producto, cantidad, precio_unitario, subtotal, agotado)')
         .order('created_at', ascending: false);
 
@@ -840,6 +840,63 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                               ? 'Cancelando...'
                               : 'Cancelar pedido',
                         ),
+                      ),
+                    ],
+                    if (tipo == 'salon' &&
+                        estado == 'listo' &&
+                        p['aviso_salon_at'] != null) ...[
+                      Builder(
+                        builder: (context) {
+                          final avisoDt = DateTime.tryParse(
+                            p['aviso_salon_at']?.toString() ?? '',
+                          )?.toLocal();
+                          final horaAviso = avisoDt == null
+                              ? ''
+                              : ' (${DateFormat('HH:mm').format(avisoDt)})';
+                          final salonTexto =
+                              (p['salon']?.toString().trim().isNotEmpty ??
+                                      false)
+                                  ? ' del salón ${p['salon']}'
+                                  : ' de tu salón';
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.successOf(context)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: AppColors.successOf(context)
+                                    .withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.notifications_active_rounded,
+                                  size: 22,
+                                  color: AppColors.successOf(context),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '¡Ya estamos afuera$salonTexto!$horaAviso Sal con tu código QR para recoger tu pedido.',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textPrimaryOf(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
                     if (estado == 'listo' &&

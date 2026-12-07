@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "580644237119",
+    "project_id": "cafeteria-escom-e1d8c",
+    "storage_bucket": "cafeteria-escom-e1d8c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:580644237119:android:9609e656c77ede92dfad8a",
+        "android_client_info": {
+          "package_name": "com.escom.cafeteria_escom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAijOWIeQMYusZd2pfgIFArDRfEmkhq6Go"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
