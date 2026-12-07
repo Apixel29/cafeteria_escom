@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_input_formatter.dart';
 import '../../viewmodels/auth_viewmodel.dart';
+import '../../widgets/notification_bell.dart';
 import 'delivery_qr_scanner_screen.dart';
 
 /// Operación de pedidos para personal autorizado (empleado y administrador).
@@ -257,7 +258,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       );
       await _actualizarLista(mostrarCargando: false);
       if (!mounted) return null;
-      final data = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+      final data =
+          res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
       final nuevoTotal = (data['nuevo_total'] as num?)?.toDouble();
       final activos = (data['productos_activos'] as num?)?.toInt();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -465,7 +467,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: () {
                   setState(() {
-                    _filtro = _filtro == estados[i].$1 ? 'todos' : estados[i].$1;
+                    _filtro =
+                        _filtro == estados[i].$1 ? 'todos' : estados[i].$1;
                   });
                 },
                 child: AnimatedContainer(
@@ -515,9 +518,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
   List<Map<String, dynamic>> _colaFifoPendientes(
     List<Map<String, dynamic>> pedidos,
   ) {
-    final pendientes = pedidos
-        .where((p) => p['estado']?.toString() == 'pendiente')
-        .toList();
+    final pendientes =
+        pedidos.where((p) => p['estado']?.toString() == 'pendiente').toList();
     pendientes.sort((a, b) {
       final fa = DateTime.tryParse(a['created_at']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0);
@@ -548,9 +550,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       final cant = primero['cantidad'] ?? 1;
       final nombre = primero['nombre_producto']?.toString() ?? 'Producto';
       final extras = detalles.length - 1;
-      resumenProducto = extras > 0
-          ? '$cant × $nombre (+$extras más)'
-          : '$cant × $nombre';
+      resumenProducto =
+          extras > 0 ? '$cant × $nombre (+$extras más)' : '$cant × $nombre';
     }
 
     final etiquetaTipo =
@@ -950,7 +951,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimaryOf(modalContext),
+                                    color:
+                                        AppColors.textPrimaryOf(modalContext),
                                   ),
                                 ),
                               ),
@@ -1071,7 +1073,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                                                 setModalState(() {
                                                   ocupadoModal = false;
                                                   if (res != null) {
-                                                    item['agotado'] = !yaAgotado;
+                                                    item['agotado'] =
+                                                        !yaAgotado;
                                                     if (yaAgotado) {
                                                       intentoSalirBloqueado =
                                                           false;
@@ -1089,9 +1092,9 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                                                           : (totalActual -
                                                                   subtotalItem)
                                                               .clamp(
-                                                                0,
-                                                                double.infinity,
-                                                              );
+                                                              0,
+                                                              double.infinity,
+                                                            );
                                                     }
                                                   }
                                                 });
@@ -1318,6 +1321,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
           widget.esAdministrador ? 'Gestión de pedidos' : 'Panel del empleado',
         ),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Actualizar pedidos',
             onPressed: _actualizarLista,
@@ -1367,9 +1371,8 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
               : Builder(
                   builder: (context) {
                     final pedidos = _pedidos;
-                    final totalPendientes = pedidos
-                        .where((p) => p['estado'] == 'pendiente')
-                        .length;
+                    final totalPendientes =
+                        pedidos.where((p) => p['estado'] == 'pendiente').length;
                     final colaFifo = _colaFifoPendientes(pedidos);
 
                     final visibles = pedidos.where((p) {
@@ -1381,8 +1384,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                     }).toList();
 
                     return RefreshIndicator(
-                      onRefresh: () =>
-                          _actualizarLista(mostrarCargando: false),
+                      onRefresh: () => _actualizarLista(mostrarCargando: false),
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
                         children: [
