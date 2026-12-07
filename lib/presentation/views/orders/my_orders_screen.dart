@@ -116,7 +116,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     final filas = await client
         .from('pedidos')
         .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, motivo_cancelacion, total, created_at, '
-            'pedido_detalles(nombre_producto, cantidad, precio_unitario, subtotal)')
+            'pedido_detalles(nombre_producto, cantidad, precio_unitario, subtotal, agotado)')
         .order('created_at', ascending: false);
 
     // Solo se reciben los códigos de pedidos del propio cliente gracias a RLS.
@@ -135,6 +135,21 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     }).toList();
   }
 
+  int _contarAgotadosEnPedidos(List<Map<String, dynamic>> lista) {
+    var total = 0;
+    for (final p in lista) {
+      final detalles = p['pedido_detalles'];
+      if (detalles is List) {
+        for (final d in detalles) {
+          if (d is Map && d['agotado'] == true) {
+            total++;
+          }
+        }
+      }
+    }
+    return total;
+  }
+
   Future<void> _refrescar({bool mostrarCargando = false}) async {
     if (mostrarCargando && mounted) {
       setState(() {
@@ -142,14 +157,36 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         _hayError = false;
       });
     }
+    final agotadosAntes = _contarAgotadosEnPedidos(_pedidos);
+    final yaTeniaDatos = _pedidos.isNotEmpty;
     try {
       final datos = await _consultar();
       if (!mounted) return;
+      final agotadosDespues = _contarAgotadosEnPedidos(datos);
       setState(() {
         _pedidos = datos;
         _cargando = false;
         _hayError = false;
       });
+      if (yaTeniaDatos && agotadosDespues > agotadosAntes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Actualización: un producto de tu pedido se marcó como agotado y se ajustó el total.',
+            ),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+      } else if (yaTeniaDatos && agotadosDespues < agotadosAntes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Actualización: un producto de tu pedido vuelve a estar disponible y se actualizó el total.',
+            ),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
       if (_pedidoIdQrAbierto != null) {
         for (final p in datos) {
           if (p['id']?.toString() == _pedidoIdQrAbierto) {
@@ -536,16 +573,151 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                                   color: AppColors.textSecondaryOf(context))),
                         ],
                         _barraProgresoEstado(context, estado),
+                        Builder(
+                          builder: (context) {
+                            final hayAgotados = items.any(
+                              (d) => d is Map && d['agotado'] == true,
+                            );
+                            if (!hayAgotados) return const SizedBox.shrink();
+                            return Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(top: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.warningOf(context)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.warningOf(context)
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.warning_amber_rounded,
+                                    size: 20,
+                                    color: AppColors.warningOf(context),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Uno o más productos de tu pedido se agotaron y ya fueron descontados del total.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textPrimaryOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                         const Divider(height: 20),
                         for (final detalle in items)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: Text(
-                                '${detalle['cantidad'] ?? 0} × ${detalle['nombre_producto'] ?? 'Producto'}'),
+                          Builder(
+                            builder: (context) {
+                              final agotado =
+                                  detalle is Map && detalle['agotado'] == true;
+                              final cantidad =
+                                  (detalle is Map ? detalle['cantidad'] : 0) ??
+                                      0;
+                              final subtotalRaw =
+                                  detalle is Map ? detalle['subtotal'] : null;
+                              final precioUnitRaw = detalle is Map
+                                  ? detalle['precio_unitario']
+                                  : null;
+                              final subtotal = subtotalRaw is num
+                                  ? subtotalRaw.toDouble()
+                                  : double.tryParse(
+                                          subtotalRaw?.toString() ?? '') ??
+                                      ((precioUnitRaw is num
+                                              ? precioUnitRaw.toDouble()
+                                              : double.tryParse(
+                                                      precioUnitRaw
+                                                              ?.toString() ??
+                                                          '') ??
+                                                  0.0) *
+                                          (cantidad is num
+                                              ? cantidad.toDouble()
+                                              : double.tryParse(
+                                                      cantidad.toString()) ??
+                                                  0.0));
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 7),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '$cantidad × ${detalle['nombre_producto'] ?? 'Producto'}',
+                                        style: TextStyle(
+                                          decoration: agotado
+                                              ? TextDecoration.lineThrough
+                                              : null,
+                                          color: agotado
+                                              ? AppColors.textSecondaryOf(
+                                                  context)
+                                              : AppColors.textPrimaryOf(
+                                                  context),
+                                          fontWeight: agotado
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    if (agotado) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.errorOf(context)
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          'Agotado',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.errorOf(context),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '\$${FormatoMoneda.formatear(subtotal)}',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        decoration: agotado
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: agotado
+                                            ? AppColors.errorOf(context)
+                                            : AppColors.textPrimaryOf(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                         const SizedBox(height: 6),
                         Text('Total: \$${FormatoMoneda.formatear(total)} MXN',
                             style: TextStyle(
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primaryOf(context))),
                         Builder(
