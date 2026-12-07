@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,15 +26,57 @@ class StaffHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
-  late Future<List<Map<String, dynamic>>> _pedidosFuture;
+  List<Map<String, dynamic>> _pedidos = const [];
+  bool _cargando = true;
+  bool _hayError = false;
   String _filtro = 'todos';
   String _tipoEntrega = 'todos';
   final Set<String> _procesando = <String>{};
+  RealtimeChannel? _canalRealtime;
+  Timer? _debounceRecarga;
 
   @override
   void initState() {
     super.initState();
-    _pedidosFuture = _cargarPedidos();
+    _actualizarLista(mostrarCargando: true);
+    _suscribirRealtime();
+  }
+
+  @override
+  void dispose() {
+    _debounceRecarga?.cancel();
+    final canal = _canalRealtime;
+    if (canal != null) {
+      Supabase.instance.client.removeChannel(canal);
+    }
+    super.dispose();
+  }
+
+  void _suscribirRealtime() {
+    if (Supabase.instance.client.auth.currentSession == null) return;
+    final prefijo = widget.esAdministrador ? 'admin' : 'staff';
+    final canal = Supabase.instance.client
+        .channel('pedidos_${prefijo}_${DateTime.now().millisecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pedidos',
+          callback: (_) {
+            if (!mounted) return;
+            _programarRecargaSilenciosa();
+          },
+        );
+    canal.subscribe();
+    _canalRealtime = canal;
+  }
+
+  void _programarRecargaSilenciosa() {
+    _debounceRecarga?.cancel();
+    _debounceRecarga = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        _actualizarLista(mostrarCargando: false);
+      }
+    });
   }
 
   Future<List<Map<String, dynamic>>> _cargarPedidos() async {
@@ -49,14 +93,28 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  Future<void> _actualizarLista() async {
-    setState(() {
-      _pedidosFuture = _cargarPedidos();
-    });
+  Future<void> _actualizarLista({bool mostrarCargando = false}) async {
+    if (mostrarCargando && mounted) {
+      setState(() {
+        _cargando = true;
+        _hayError = false;
+      });
+    }
     try {
-      await _pedidosFuture;
+      final datos = await _cargarPedidos();
+      if (!mounted) return;
+      setState(() {
+        _pedidos = datos;
+        _cargando = false;
+        _hayError = false;
+      });
     } catch (e) {
       debugPrint('Error consultando pedidos: $e');
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _hayError = _pedidos.isEmpty;
+      });
     }
   }
 
@@ -526,48 +584,47 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         shape: const CircleBorder(),
         child: const Icon(Icons.qr_code_scanner),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _pedidosFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            debugPrint('Error al cargar pedidos: ${snapshot.error}');
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.lock_outline,
-                        size: 54, color: AppColors.primaryOf(context)),
-                    const SizedBox(height: 12),
-                    const Text('No pudimos consultar los pedidos.',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _actualizarLista,
-                      child: const Text('Volver a intentar'),
+      body: _cargando
+          ? const Center(child: CircularProgressIndicator())
+          : _hayError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.lock_outline,
+                            size: 54, color: AppColors.primaryOf(context)),
+                        const SizedBox(height: 12),
+                        const Text('No pudimos consultar los pedidos.',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () =>
+                              _actualizarLista(mostrarCargando: true),
+                          child: const Text('Volver a intentar'),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            );
-          }
-          final pedidos = snapshot.data ?? <Map<String, dynamic>>[];
-          final visibles = pedidos.where((p) {
-            final coincideEstado = _filtro == 'todos' || p['estado'] == _filtro;
+                  ),
+                )
+              : Builder(
+                  builder: (context) {
+                    final pedidos = _pedidos;
+                    final visibles = pedidos.where((p) {
+                      final coincideEstado =
+                          _filtro == 'todos' || p['estado'] == _filtro;
 
-            final coincideEntrega =
-                _tipoEntrega == 'todos' || p['tipo_entrega'] == _tipoEntrega;
+                      final coincideEntrega = _tipoEntrega == 'todos' ||
+                          p['tipo_entrega'] == _tipoEntrega;
 
-            return coincideEstado && coincideEntrega;
-          }).toList();
-          return RefreshIndicator(
-            onRefresh: _actualizarLista,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                      return coincideEstado && coincideEntrega;
+                    }).toList();
+                    return RefreshIndicator(
+                      onRefresh: () =>
+                          _actualizarLista(mostrarCargando: false),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               children: [
                 Container(
                   width: double.infinity,
@@ -718,18 +775,18 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (visibles.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 65),
-                    child:
-                        Center(child: Text('No hay pedidos en esta sección.')),
-                  ),
-                ...visibles.map(_pedidoCard),
-              ],
-            ),
-          );
-        },
-      ),
+                  if (visibles.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 65),
+                      child:
+                          Center(child: Text('No hay pedidos en esta sección.')),
+                    ),
+                  ...visibles.map(_pedidoCard),
+                ],
+              ),
+            );
+          },
+        ),
     );
   }
 }

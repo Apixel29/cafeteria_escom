@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -16,13 +18,96 @@ class MyOrdersScreen extends StatefulWidget {
 }
 
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
-  late Future<List<Map<String, dynamic>>> _future;
+  List<Map<String, dynamic>> _pedidos = const [];
+  bool _cargando = true;
+  bool _hayError = false;
   final Set<String> _cancelando = <String>{};
+  RealtimeChannel? _canalRealtime;
+  Timer? _debounceRecarga;
+  String? _pedidoIdQrAbierto;
+  BuildContext? _qrDialogContext;
 
   @override
   void initState() {
     super.initState();
-    _future = _consultar();
+    _refrescar(mostrarCargando: true);
+    _suscribirRealtime();
+  }
+
+  @override
+  void dispose() {
+    _debounceRecarga?.cancel();
+    final canal = _canalRealtime;
+    if (canal != null) {
+      Supabase.instance.client.removeChannel(canal);
+    }
+    super.dispose();
+  }
+
+  void _suscribirRealtime() {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+
+    final canal = Supabase.instance.client
+        .channel('pedidos_cliente_${uid}_${DateTime.now().millisecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pedidos',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'cliente_id',
+            value: uid,
+          ),
+          callback: (payload) {
+            if (!mounted) return;
+            final nuevo = payload.newRecord;
+            final idActualizado = nuevo['id']?.toString();
+            final estadoNuevo = nuevo['estado']?.toString();
+            if (_pedidoIdQrAbierto != null &&
+                idActualizado == _pedidoIdQrAbierto &&
+                (estadoNuevo == 'entregado' ||
+                    estadoNuevo == 'completado' ||
+                    estadoNuevo == 'cancelado')) {
+              _cerrarQrSiAbierto(estadoNuevo ?? '');
+            }
+            _programarRecargaSilenciosa();
+          },
+        );
+    canal.subscribe();
+    _canalRealtime = canal;
+  }
+
+  void _programarRecargaSilenciosa() {
+    _debounceRecarga?.cancel();
+    _debounceRecarga = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        _refrescar(mostrarCargando: false);
+      }
+    });
+  }
+
+  void _cerrarQrSiAbierto(String estadoNuevo) {
+    final ctx = _qrDialogContext;
+    if (ctx != null && ctx.mounted) {
+      _qrDialogContext = null;
+      _pedidoIdQrAbierto = null;
+      Navigator.of(ctx).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              estadoNuevo == 'cancelado'
+                  ? 'Tu pedido fue cancelado.'
+                  : '¡Tu pedido ha sido entregado!',
+            ),
+            backgroundColor: estadoNuevo == 'cancelado'
+                ? AppColors.error
+                : AppColors.success,
+          ),
+        );
+      }
+    }
   }
 
   Future<List<Map<String, dynamic>>> _consultar() async {
@@ -50,22 +135,47 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     }).toList();
   }
 
-  Future<void> _refrescar() async {
-    final future = _consultar();
-    setState(() {
-      _future = future;
-    });
+  Future<void> _refrescar({bool mostrarCargando = false}) async {
+    if (mostrarCargando && mounted) {
+      setState(() {
+        _cargando = true;
+        _hayError = false;
+      });
+    }
     try {
-      await future;
+      final datos = await _consultar();
+      if (!mounted) return;
+      setState(() {
+        _pedidos = datos;
+        _cargando = false;
+        _hayError = false;
+      });
+      if (_pedidoIdQrAbierto != null) {
+        for (final p in datos) {
+          if (p['id']?.toString() == _pedidoIdQrAbierto) {
+            final est = p['estado']?.toString() ?? '';
+            if (est == 'entregado' || est == 'completado' || est == 'cancelado') {
+              _cerrarQrSiAbierto(est);
+            }
+            break;
+          }
+        }
+      }
     } catch (_) {
-      // FutureBuilder mostrara el error y la opcion de reintentar.
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _hayError = _pedidos.isEmpty;
+      });
     }
   }
 
-  void _mostrarQr(String codigo) {
-    showDialog<void>(
+  Future<void> _mostrarQr(String pedidoId, String codigo) async {
+    _pedidoIdQrAbierto = pedidoId;
+    await showDialog<void>(
       context: context,
       builder: (ctx) {
+        _qrDialogContext = ctx;
         // Dialog evita el calculo intrinseco de AlertDialog, incompatible
         // con algunos widgets QR que usan LayoutBuilder internamente.
         final double ladoQr =
@@ -147,6 +257,8 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
         );
       },
     );
+    _qrDialogContext = null;
+    _pedidoIdQrAbierto = null;
   }
 
   Future<void> _confirmarCancelacion(String pedidoId) async {
@@ -315,17 +427,16 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-              child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+    if (_cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_hayError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Icon(Icons.wifi_off_outlined,
                   size: 54, color: AppColors.primaryOf(context)),
               const SizedBox(height: 12),
@@ -333,41 +444,43 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                   textAlign: TextAlign.center),
               const SizedBox(height: 12),
               ElevatedButton(
-                  onPressed: _refrescar,
-                  child: const Text('Volver a intentar')),
-            ]),
-          ));
-        }
-        final pedidos = snapshot.data ?? [];
-        if (pedidos.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: _refrescar,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                const SizedBox(height: 140),
-                Icon(Icons.receipt_long_outlined,
-                    size: 66, color: AppColors.primaryOf(context)),
-                const SizedBox(height: 14),
-                const Center(
-                    child: Text('Todavía no tienes pedidos',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 17))),
-                const SizedBox(height: 8),
-                const Center(
-                    child:
-                        Text('Agrega algo al carrito y confirma tu pedido.')),
-              ],
-            ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: _refrescar,
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            itemCount: pedidos.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                onPressed: () => _refrescar(mostrarCargando: true),
+                child: const Text('Volver a intentar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final pedidos = _pedidos;
+    if (pedidos.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => _refrescar(mostrarCargando: false),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 140),
+            Icon(Icons.receipt_long_outlined,
+                size: 66, color: AppColors.primaryOf(context)),
+            const SizedBox(height: 14),
+            const Center(
+                child: Text('Todavía no tienes pedidos',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+            const SizedBox(height: 8),
+            const Center(
+                child: Text('Agrega algo al carrito y confirma tu pedido.')),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _refrescar(mostrarCargando: false),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: pedidos.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final p = pedidos[index];
               final estado = p['estado']?.toString() ?? '';
@@ -544,8 +657,10 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                                 false)) ...[
                           const SizedBox(height: 14),
                           OutlinedButton.icon(
-                            onPressed: () =>
-                                _mostrarQr(p['codigo_qr'].toString()),
+                            onPressed: () => _mostrarQr(
+                              p['id']?.toString() ?? '',
+                              p['codigo_qr'].toString(),
+                            ),
                             icon: const Icon(Icons.qr_code_2),
                             label: const Text('Mostrar QR de entrega'),
                           ),
@@ -556,7 +671,5 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
             },
           ),
         );
-      },
-    );
   }
 }
