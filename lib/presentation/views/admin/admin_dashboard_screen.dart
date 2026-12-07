@@ -36,7 +36,7 @@ class AdminDashboardScreen extends ConsumerWidget {
     if (confirmado == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Entrega confirmada. Pedido completado.'),
+          content: Text('Entrega confirmada. Pedido entregado.'),
           backgroundColor: AppColors.success,
         ),
       );

@@ -72,7 +72,7 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Entrega confirmada. Pedido completado.'),
+          content: Text('Entrega confirmada. Pedido entregado.'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -109,11 +109,16 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       );
       await _actualizarLista();
       if (!mounted) return;
+      final mensaje = switch (accion) {
+        'preparando' => 'Pedido en preparación.',
+        'listo' => 'Pedido marcado como listo.',
+        'entregado' => 'Pedido marcado como entregado.',
+        'cancelado' => 'Pedido cancelado y existencias restauradas.',
+        _ => 'Estado del pedido actualizado.',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(accion == 'listo'
-              ? 'Pedido marcado como listo.'
-              : 'Pedido cancelado y existencias restauradas.'),
+          content: Text(mensaje),
           backgroundColor: AppColors.success,
         ),
       );
@@ -194,22 +199,22 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
         AppColors.warningOf(context),
       ),
       (
-        'listo',
-        'Listos',
-        Icons.inventory_2_outlined,
+        'preparando',
+        'Preparando',
+        Icons.soup_kitchen_outlined,
         AppColors.infoOf(context),
       ),
       (
-        'completado',
+        'listo',
+        'Listos',
+        Icons.inventory_2_outlined,
+        AppColors.primaryOf(context),
+      ),
+      (
+        'entregado',
         'Entregados',
         Icons.check_circle_outline,
         AppColors.successOf(context),
-      ),
-      (
-        'cancelado',
-        'Cancelados',
-        Icons.cancel_outlined,
-        AppColors.errorOf(context),
       ),
     ];
 
@@ -300,9 +305,13 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
       case 'pendiente':
         colorEstado = AppColors.warningOf(context);
         break;
-      case 'listo':
+      case 'preparando':
         colorEstado = AppColors.infoOf(context);
         break;
+      case 'listo':
+        colorEstado = AppColors.primaryOf(context);
+        break;
+      case 'entregado':
       case 'completado':
         colorEstado = AppColors.successOf(context);
         break;
@@ -445,13 +454,23 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
               Text('Motivo: ${p['motivo_cancelacion']}',
                   style: TextStyle(color: AppColors.textSecondaryOf(context))),
             ],
-            if (estado == 'pendiente' || estado == 'listo') ...[
+            if (estado == 'pendiente' ||
+                estado == 'preparando' ||
+                estado == 'listo') ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   if (estado == 'pendiente')
+                    ElevatedButton.icon(
+                      onPressed: ocupado
+                          ? null
+                          : () => _cambiarEstado(id, 'preparando'),
+                      icon: const Icon(Icons.soup_kitchen_outlined),
+                      label: const Text('Iniciar preparación'),
+                    ),
+                  if (estado == 'preparando')
                     ElevatedButton.icon(
                       onPressed: ocupado ? null : () => _confirmarListo(id),
                       icon: const Icon(Icons.check_circle_outline),
@@ -628,8 +647,9 @@ class _StaffHomeScreenState extends ConsumerState<StaffHomeScreen> {
                       for (final item in const <(String, String)>[
                         ('todos', 'Todos'),
                         ('pendiente', 'Pendientes'),
+                        ('preparando', 'Preparando'),
                         ('listo', 'Listos'),
-                        ('completado', 'Completados'),
+                        ('entregado', 'Entregados'),
                         ('cancelado', 'Cancelados'),
                       ])
                         Padding(

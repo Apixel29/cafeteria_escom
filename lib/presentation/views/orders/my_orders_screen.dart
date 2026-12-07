@@ -17,6 +17,7 @@ class MyOrdersScreen extends StatefulWidget {
 
 class _MyOrdersScreenState extends State<MyOrdersScreen> {
   late Future<List<Map<String, dynamic>>> _future;
+  final Set<String> _cancelando = <String>{};
 
   @override
   void initState() {
@@ -29,7 +30,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     final client = Supabase.instance.client;
     final filas = await client
         .from('pedidos')
-        .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, total, created_at, '
+        .select('id, tipo_entrega, salon, estado, metodo_pago, pago_con, motivo_cancelacion, total, created_at, '
             'pedido_detalles(nombre_producto, cantidad, precio_unitario, subtotal)')
         .order('created_at', ascending: false);
 
@@ -148,14 +149,86 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
     );
   }
 
+  Future<void> _confirmarCancelacion(String pedidoId) async {
+    if (_cancelando.contains(pedidoId)) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancelar pedido'),
+        content: const Text(
+          '¿Seguro que deseas cancelar este pedido? Solo es posible cancelarlo mientras siga pendiente.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sí, cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    setState(() {
+      _cancelando.add(pedidoId);
+    });
+    try {
+      await Supabase.instance.client.rpc(
+        'cliente_cancelar_pedido',
+        params: {'p_pedido_id': pedidoId},
+      );
+      await _refrescar();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pedido cancelado correctamente.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } on PostgrestException catch (e) {
+      await _refrescar();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo cancelar el pedido. Intenta de nuevo.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cancelando.remove(pedidoId);
+        });
+      }
+    }
+  }
+
   String _nombreEstado(String value) {
     switch (value) {
       case 'pendiente':
         return 'Pendiente';
+      case 'preparando':
+        return 'Preparando';
       case 'listo':
         return 'Listo para entrega';
+      case 'entregado':
       case 'completado':
-        return 'Completado';
+        return 'Entregado';
       case 'cancelado':
         return 'Cancelado';
       default:
@@ -165,15 +238,79 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
 
   Color _colorEstado(BuildContext context, String estado) {
     switch (estado) {
+      case 'entregado':
       case 'completado':
         return AppColors.successOf(context);
       case 'cancelado':
         return AppColors.errorOf(context);
       case 'listo':
         return AppColors.primaryOf(context);
+      case 'preparando':
+        return AppColors.infoOf(context);
       default:
         return AppColors.warningOf(context);
     }
+  }
+
+  int _indiceProgreso(String estado) {
+    switch (estado) {
+      case 'pendiente':
+        return 0;
+      case 'preparando':
+        return 1;
+      case 'listo':
+        return 2;
+      case 'entregado':
+      case 'completado':
+        return 3;
+      default:
+        return -1;
+    }
+  }
+
+  Widget _barraProgresoEstado(BuildContext context, String estado) {
+    final pasoActual = _indiceProgreso(estado);
+    if (pasoActual < 0) return const SizedBox.shrink();
+    const pasos = ['Pendiente', 'Preparando', 'Listo', 'Entregado'];
+    final colorActivo = _colorEstado(context, estado);
+    final divider = AppColors.dividerOf(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        children: [
+          for (var i = 0; i < pasos.length; i++)
+            Expanded(
+              child: Column(
+                children: [
+                  Container(
+                    height: 5,
+                    margin: EdgeInsets.only(right: i < pasos.length - 1 ? 4 : 0),
+                    decoration: BoxDecoration(
+                      color: i <= pasoActual ? colorActivo : divider,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    pasos[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight:
+                          i == pasoActual ? FontWeight.bold : FontWeight.w500,
+                      color: i <= pasoActual
+                          ? AppColors.textPrimaryOf(context)
+                          : AppColors.textSecondaryOf(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -285,6 +422,7 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                                   fontSize: 12,
                                   color: AppColors.textSecondaryOf(context))),
                         ],
+                        _barraProgresoEstado(context, estado),
                         const Divider(height: 20),
                         for (final detalle in items)
                           Padding(
@@ -358,6 +496,49 @@ class _MyOrdersScreenState extends State<MyOrdersScreen> {
                             );
                           },
                         ),
+                        if (estado == 'cancelado' &&
+                            (p['motivo_cancelacion']?.toString().isNotEmpty ??
+                                false)) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Motivo: ${p['motivo_cancelacion']}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.errorOf(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        if (estado == 'pendiente' &&
+                            (p['id']?.toString().isNotEmpty ?? false)) ...[
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: _cancelando.contains(p['id'].toString())
+                                ? null
+                                : () =>
+                                    _confirmarCancelacion(p['id'].toString()),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.errorOf(context),
+                              side: BorderSide(
+                                color: AppColors.errorOf(context),
+                              ),
+                            ),
+                            icon: _cancelando.contains(p['id'].toString())
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.cancel_outlined),
+                            label: Text(
+                              _cancelando.contains(p['id'].toString())
+                                  ? 'Cancelando...'
+                                  : 'Cancelar pedido',
+                            ),
+                          ),
+                        ],
                         if (estado == 'listo' &&
                             (p['codigo_qr']?.toString().isNotEmpty ??
                                 false)) ...[
